@@ -1,7 +1,7 @@
 [project]
 name = "voiceid"
 version = "0.1.0"
-description = "Verificación de frase e identidad de voz: alternativa a ECAPA-TDNN"
+description = "Identificación de hablante con x-vector (TDNN) y verificación de frase"
 requires-python = ">=3.12,<3.13"
 dependencies = [
   "numpy>=1.26,<2",

@@ -28,11 +28,11 @@ def test_health():
     assert "status" in r.json()
 
 
-def test_models_lista_xvector_y_ecapa():
+def test_models_lista_xvector():
     r = client.get("/api/models")
     assert r.status_code == 200
     nombres = {m["name"] for m in r.json()}
-    assert nombres == {"xvector", "ecapa"}
+    assert nombres == {"xvector"}
 
 
 def test_speakers_devuelve_17():

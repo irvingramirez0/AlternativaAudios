@@ -4,7 +4,6 @@ from voiceid.embedders.base import EmbedderNotAvailableError, SpeakerEmbedder
 
 _REGISTRY: dict[str, str] = {
     "xvector": "voiceid.embedders.xvector:XVectorTDNN",
-    "ecapa": "voiceid.embedders.ecapa:ECAPATDNN",
 }
 
 _CACHE: dict[tuple[str, str], SpeakerEmbedder] = {}

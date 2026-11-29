@@ -22,17 +22,6 @@ def test_xvector_dim_y_norma():
     assert abs(float(np.linalg.norm(e)) - 1.0) < 1e-4
 
 
-def test_ecapa_dim_y_norma():
-    from voiceid.embedders.registry import get_embedder
-    try:
-        ecapa = get_embedder("ecapa")
-    except Exception as exc:
-        pytest.skip(f"Pesos de ECAPA no disponibles: {exc}")
-    e = ecapa.embed(tono(), SR)
-    assert e.shape == (192,)
-    assert abs(float(np.linalg.norm(e)) - 1.0) < 1e-4
-
-
 def test_mismo_audio_mismo_vector():
     from voiceid.embedders.registry import get_embedder
     try:
@@ -67,7 +56,7 @@ def test_registry_cachea_la_misma_instancia():
 
 def test_available_models():
     from voiceid.embedders.registry import available_models
-    assert set(available_models()) == {"xvector", "ecapa"}
+    assert set(available_models()) == {"xvector"}
 
 
 def test_dos_hablantes_distintos_no_se_confunden():

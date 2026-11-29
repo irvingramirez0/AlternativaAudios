@@ -1,7 +1,7 @@
 # voiceid
 
-Verificación de frase + identidad de voz. Alternativa explicable a ECAPA-TDNN usando
-**x-vector (TDNN)** como modelo principal y **ECAPA-TDNN** como referencia.
+Verificación de frase + identidad de voz. Identifica a la persona que habla usando
+**x-vector (TDNN)** sobre el dataset propio del equipo.
 
 El usuario dice *"Yo soy \<nombre\> y mi voz es mi clave de acceso al sistema"*. El sistema
 confirma dos cosas en paralelo: que la frase es correcta y que la voz pertenece a esa persona.
@@ -10,7 +10,7 @@ confirma dos cosas en paralelo: que la frase es correcta y que la voz pertenece 
 
 ```
 audio ─┬─ Rama de contenido  → Whisper → ¿coincide la frase?
-       └─ Rama de identidad  → x-vector / ECAPA → coseno vs huellas enroladas
+       └─ Rama de identidad  → x-vector → coseno vs huellas enroladas
                                         ↓
                         frase ✔ + voz ✔ → ACEPTAR
                         frase ✔ + voz ✘ → "la frase es correcta, pero la voz no"
@@ -62,21 +62,20 @@ El contrato es `voiceid.embedders.base.SpeakerEmbedder`:
 
 ```python
 class SpeakerEmbedder(Protocol):
-    name: str   # "xvector" | "ecapa"
-    dim: int    # 512 | 192
+    name: str   # "xvector"
+    dim: int    # 512
     def embed(self, wav: np.ndarray, sr: int) -> np.ndarray: ...
 ```
 
 Todo el resto del sistema (enrolamiento, verificación, evaluación, API) consume ese
-protocolo y no conoce el modelo concreto. Cambiar de modelo es un parámetro.
+protocolo y no conoce el modelo concreto. Se puede añadir otro modelo sin tocar el resto.
 
 ## Modelos
 
 | Modelo | Origen | Dim | Licencia |
 |---|---|---|---|
 | x-vector (TDNN) | SpeechBrain `spkrec-xvect-voxceleb` | 512 | Apache-2.0 |
-| ECAPA-TDNN | SpeechBrain `spkrec-ecapa-voxceleb` | 192 | Apache-2.0 |
-| Whisper `small` int8 | faster-whisper | — | MIT |
+| Whisper `base` int8 | faster-whisper | — | MIT |
 
 No se entrena nada: se usan pesos preentrenados y se calculan huellas por promedio.
 
@@ -84,7 +83,7 @@ No se entrena nada: se usan pesos preentrenados y se calculan huellas por promed
 
 - `docs/superpowers/specs/2026-11-29-alternativa-ecapa-design.md` — diseño completo
 - `docs/superpowers/plans/2026-11-29-alternativa-ecapa.md` — plan de implementación
-- `docs/CAPAS.md` — explicación capa por capa de ambos modelos
+- `docs/CAPAS.md` — explicación capa por capa de x-vector
 
 ## Aviso sobre los datos
 

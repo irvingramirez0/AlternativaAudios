@@ -46,19 +46,17 @@ echo "    $N audios encontrados"
 [ "$N" -ge 1410 ] || { echo "ERROR: se esperaban 1410 audios"; exit 1; }
 
 # --- 5. Pesos de los modelos ----------------------------------------------------
-echo "[5/6] Descargando pesos (x-vector ~90 MB, ECAPA ~80 MB, Whisper ~500 MB)"
+echo "[5/6] Descargando pesos (x-vector ~90 MB, Whisper ~150 MB)"
 .venv/bin/python - <<'PY'
 import torch, speechbrain
 print("    torch", torch.__version__, "| speechbrain", speechbrain.__version__)
 from speechbrain.inference.speaker import EncoderClassifier
 EncoderClassifier.from_hparams(source="speechbrain/spkrec-xvect-voxceleb",
     savedir="pretrained_models/spkrec-xvect-voxceleb", run_opts={"device": "cpu"})
-EncoderClassifier.from_hparams(source="speechbrain/spkrec-ecapa-voxceleb",
-    savedir="pretrained_models/spkrec-ecapa-voxceleb", run_opts={"device": "cpu"})
-print("    x-vector y ECAPA listos")
+print("    x-vector listo")
 from faster_whisper import WhisperModel
-WhisperModel("small", device="cpu", compute_type="int8")
-print("    Whisper listo")
+WhisperModel("base", device="cpu", compute_type="int8")
+print("    Whisper base listo")
 PY
 
 # --- 6. Verificación ------------------------------------------------------------

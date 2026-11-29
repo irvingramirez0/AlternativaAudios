@@ -25,27 +25,26 @@ async function cargarHablantes() {
   } catch (_) {}
 }
 
+const MODELO = 'xvector';
+
 async function cargarCapas() {
-  const modelo = document.getElementById('modelo-capas').value;
   const ol = document.getElementById('lista-capas');
   ol.innerHTML = '<li>Cargando…</li>';
   try {
-    const r = await fetch('/api/layers?model=' + modelo);
+    const r = await fetch('/api/layers?model=' + MODELO);
     const d = await r.json();
     ol.innerHTML = '';
     d.layers.forEach(c => {
       const li = document.createElement('li');
       li.innerHTML = `<strong>${c.nombre}</strong>
         <span style="color:var(--muted)"> → ${c.salida}</span><br>
-        <span style="font-family:system-ui; font-size:13px">${c.descripcion}</span>`;
+        <span style="font-family:system-ui; font-size:var(--fs-small)">${c.descripcion}</span>`;
       ol.appendChild(li);
     });
   } catch (e) {
     ol.innerHTML = '<li>Error al cargar las capas.</li>';
   }
 }
-
-document.getElementById('modelo-capas').addEventListener('change', cargarCapas);
 
 document.getElementById('archivo').addEventListener('change', e => {
   const f = e.target.files[0];
@@ -101,7 +100,7 @@ document.getElementById('btn-verificar').addEventListener('click', async () => {
   const fd = new FormData();
   fd.append('audio', estado.blob, 'audio.wav');
   fd.append('declared_name', nombre);
-  fd.append('model', document.getElementById('modelo').value);
+  fd.append('model', MODELO);
 
   const btn = document.getElementById('btn-verificar');
   btn.disabled = true;
@@ -158,10 +157,9 @@ function pintarResultado(d) {
 }
 
 document.getElementById('btn-eval').addEventListener('click', async () => {
-  const modelo = document.getElementById('modelo-eval').value;
   const out = document.getElementById('eval-salida');
   out.innerHTML = 'Cargando…';
-  const r = await fetch('/api/eval?model=' + modelo);
+  const r = await fetch('/api/eval?model=' + MODELO);
   if (!r.ok) {
     out.innerHTML = '<p class="err">Aún no hay reporte. Ejecuta scripts/evaluate.py</p>';
     return;

@@ -9,7 +9,7 @@
 <body>
 <header>
   <h1>Verificación de frase e identidad de voz</h1>
-  <div class="sub">voiceid · alternativa a ECAPA-TDNN con x-vector (TDNN) · los datos de esta página son biometría real</div>
+  <div class="sub">voiceid · identificación de voz con x-vector (TDNN) · los datos de esta página son biometría real</div>
 </header>
 
 <main>
@@ -22,13 +22,6 @@
   <section id="tab-probar">
     <div class="panel">
       <div class="row">
-        <div>
-          <label for="modelo">Modelo</label>
-          <select id="modelo">
-            <option value="xvector">x-vector (TDNN) — alternativa</option>
-            <option value="ecapa">ECAPA-TDNN — referencia</option>
-          </select>
-        </div>
         <div>
           <label for="nombre">Persona declarada</label>
           <input type="text" id="nombre" list="lista-nombres" placeholder="Ana Paulina">
@@ -70,29 +63,13 @@
 
   <section id="tab-capas" class="hidden">
     <div class="panel">
-      <div class="row">
-        <div>
-          <label for="modelo-capas">Modelo</label>
-          <select id="modelo-capas">
-            <option value="xvector">x-vector (TDNN)</option>
-            <option value="ecapa">ECAPA-TDNN</option>
-          </select>
-        </div>
-      </div>
-      <ol id="lista-capas" class="mono" style="margin-top:16px; line-height:1.9"></ol>
+      <ol id="lista-capas" class="mono" style="margin-top:8px; line-height:1.9"></ol>
     </div>
   </section>
 
   <section id="tab-eval" class="hidden">
     <div class="panel">
       <div class="row">
-        <div>
-          <label for="modelo-eval">Modelo</label>
-          <select id="modelo-eval">
-            <option value="xvector">x-vector (TDNN)</option>
-            <option value="ecapa">ECAPA-TDNN</option>
-          </select>
-        </div>
         <button id="btn-eval">Cargar reporte</button>
       </div>
       <div id="eval-salida" style="margin-top:16px"></div>

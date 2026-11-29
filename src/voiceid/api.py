@@ -61,7 +61,7 @@ def models():
         try:
             dim = get_embedder(m).dim
         except Exception:
-            dim = {"xvector": 512, "ecapa": 192}[m]
+            dim = {"xvector": 512}[m]
         salida.append({"name": m, "dim": dim, "threshold": load_threshold(m)})
     return salida
 
@@ -157,7 +157,7 @@ def layers(model: str = "xvector"):
     try:
         dim = get_embedder(model).dim
     except Exception:
-        dim = {"xvector": 512, "ecapa": 192}[model]
+        dim = {"xvector": 512}[model]
     return {"model": model, "dim": dim, "layers": mod.LAYER_MAP}
 
 
