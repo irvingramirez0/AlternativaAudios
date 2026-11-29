@@ -23,6 +23,31 @@ class AudioTooShortError(AudioError):
     """El audio útil es demasiado corto para extraer un embedding."""
 
 
+def _diagnosticar_formato(path: Path, crudo: bytes) -> str:
+    """Explica al usuario qué formato llegó y qué hacer, en vez de un error opaco."""
+    firma = crudo[:12]
+    if firma[:4] == b"RIFF":
+        return ""
+    if firma[:4] == b"\x1aE\xdf\xa3":
+        formato = "WebM/Matroska (lo que produce MediaRecorder en el navegador)"
+    elif firma[:3] == b"ID3" or firma[:2] in (b"\xff\xfb", b"\xff\xf3"):
+        formato = "MP3"
+    elif firma[:4] == b"OggS":
+        formato = "Ogg/Opus"
+    elif firma[:4] == b"fLaC":
+        formato = "FLAC"
+    elif firma[:4] == b"\x00\x00\x00" and len(crudo) > 8:
+        formato = "MP4/M4A"
+    elif not crudo:
+        formato = "archivo vacío"
+    else:
+        formato = "formato desconocido"
+    return (
+        f"El archivo {Path(path).name} no es WAV PCM ({formato}). "
+        "Conviértalo a WAV de 16 bits o grabe desde la página, que ya genera WAV."
+    )
+
+
 def read_wav(path: str | Path) -> tuple[np.ndarray, int]:
     try:
         with wave.open(str(path), "rb") as w:
@@ -31,7 +56,13 @@ def read_wav(path: str | Path) -> tuple[np.ndarray, int]:
             ancho = w.getsampwidth()
             crudo = w.readframes(w.getnframes())
     except (wave.Error, EOFError, OSError) as exc:
-        raise AudioError(f"No se pudo leer el WAV {path}: {exc}") from exc
+        try:
+            with open(path, "rb") as f:
+                cabecera = f.read(12)
+            detalle = _diagnosticar_formato(path, cabecera)
+        except OSError:
+            detalle = ""
+        raise AudioError(detalle or f"No se pudo leer el WAV {path}: {exc}") from exc
 
     if ancho != 2:
         raise AudioError(

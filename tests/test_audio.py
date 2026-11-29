@@ -121,3 +121,31 @@ def test_wav_8_bits_lanza_audio_error(tmp_path):
         w.writeframes(b"\x80" * 100)
     with pytest.raises(AudioError):
         read_wav(p)
+
+
+def test_webm_se_detecta_y_explica(tmp_path):
+    """El navegador graba WebM; el mensaje debe decir qué pasó y cómo arreglarlo."""
+    p = tmp_path / "grabacion.wav"
+    p.write_bytes(b"\x1aE\xdf\xa3" + b"\x00" * 200)
+    with pytest.raises(AudioError) as exc:
+        read_wav(p)
+    texto = str(exc.value)
+    assert "WebM" in texto
+    assert "no es WAV" in texto
+    assert "RIFF" not in texto  # el mensaje no debe ser el error crudo de wave
+
+
+def test_mp3_se_detecta(tmp_path):
+    p = tmp_path / "audio.wav"
+    p.write_bytes(b"ID3\x03\x00\x00\x00" + b"\x00" * 200)
+    with pytest.raises(AudioError) as exc:
+        read_wav(p)
+    assert "MP3" in str(exc.value)
+
+
+def test_archivo_vacio_da_mensaje_claro(tmp_path):
+    p = tmp_path / "vacio.wav"
+    p.write_bytes(b"")
+    with pytest.raises(AudioError) as exc:
+        read_wav(p)
+    assert "vac" in str(exc.value).lower()

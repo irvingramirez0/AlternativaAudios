@@ -1,4 +1,11 @@
-const estado = { blob: null, grabando: false, recorder: null, trozos: [] };
+const estado = {
+  blob: null,
+  ctx: null,
+  fuente: null,
+  procesador: null,
+  muestras: null,
+  stream: null,
+};
 
 document.querySelectorAll('.tabs button').forEach(b => {
   b.addEventListener('click', () => {
@@ -159,30 +166,76 @@ document.getElementById('btn-grabar').addEventListener('click', async () => {
     return;
   }
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    estado.trozos = [];
-    estado.recorder = new MediaRecorder(stream);
-    estado.recorder.ondataavailable = e => estado.trozos.push(e.data);
-    estado.recorder.onstop = () => {
-      estado.blob = new Blob(estado.trozos, { type: 'audio/webm' });
-      const p = document.getElementById('reproductor');
-      p.src = URL.createObjectURL(estado.blob);
-      p.classList.remove('hidden');
-      document.getElementById('btn-verificar').disabled = false;
-      stream.getTracks().forEach(t => t.stop());
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
+    });
+    // Guardamos las muestras crudas en vez de dejar que MediaRecorder elija
+    // formato: así el resultado es WAV PCM 16 bits, que es lo que lee el backend.
+    estado.ctx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
+    estado.fuente = estado.ctx.createMediaStreamSource(stream);
+    estado.procesador = estado.ctx.createScriptProcessor(4096, 1, 1);
+    estado.muestras = [];
+
+    estado.procesador.onaudioprocess = e => {
+      estado.muestras.push(new Float32Array(e.inputBuffer.getChannelData(0)));
     };
-    estado.recorder.start();
+    estado.fuente.connect(estado.procesador);
+    estado.procesador.connect(estado.ctx.destination);
+
+    estado.stream = stream;
     document.getElementById('btn-grabar').disabled = true;
     document.getElementById('btn-detener').disabled = false;
+    err.textContent = '';
   } catch (e) {
     err.textContent = 'No se pudo acceder al micrófono: ' + e.message;
   }
 });
 
+// Une los trozos en un solo Float32Array.
+function unirMuestras(trozos) {
+  let total = 0;
+  trozos.forEach(t => { total += t.length; });
+  const salida = new Float32Array(total);
+  let pos = 0;
+  trozos.forEach(t => { salida.set(t, pos); pos += t.length; });
+  return salida;
+}
+
 document.getElementById('btn-detener').addEventListener('click', () => {
-  if (estado.recorder && estado.recorder.state !== 'inactive') estado.recorder.stop();
+  const err = document.getElementById('error');
   document.getElementById('btn-grabar').disabled = false;
   document.getElementById('btn-detener').disabled = true;
+
+  if (!estado.procesador || !estado.muestras) return;
+  try {
+    estado.procesador.disconnect();
+    estado.fuente.disconnect();
+    const sr = estado.ctx.sampleRate;
+    estado.ctx.close();
+    estado.stream.getTracks().forEach(t => t.stop());
+
+    const muestras = unirMuestras(estado.muestras);
+    if (muestras.length === 0) {
+      err.textContent = 'La grabación quedó vacía. Inténtalo otra vez.';
+      return;
+    }
+    const buffer = encodeWav16k(muestras, sr);
+    estado.blob = new Blob([buffer], { type: 'audio/wav' });
+
+    const p = document.getElementById('reproductor');
+    p.src = URL.createObjectURL(estado.blob);
+    p.classList.remove('hidden');
+    document.getElementById('btn-verificar').disabled = false;
+    document.getElementById('aviso-grabacion').textContent =
+      `Grabado: ${(muestras.length / sr).toFixed(1)} s en WAV a ${sr} Hz.`;
+  } catch (e) {
+    err.textContent = 'Error al procesar la grabación: ' + e.message;
+  } finally {
+    estado.procesador = null;
+    estado.fuente = null;
+    estado.ctx = null;
+    estado.muestras = null;
+  }
 });
 
 document.getElementById('btn-verificar').addEventListener('click', async () => {
