@@ -84,3 +84,35 @@ def test_layers_devuelve_9_capas():
     d = r.json()
     assert d["dim"] == 512
     assert len(d["layers"]) == 9
+
+
+def test_prompt_devuelve_la_frase_con_el_nombre():
+    r = client.get("/api/prompt?declared_name=Ana Paulina")
+    assert r.status_code == 200
+    d = r.json()
+    assert d["declared"] == "Ana Paulina"
+    assert d["minima"].lower().startswith("yo soy ana")
+    assert "y mi voz es mi clave de acceso al sistema" in d["larga"]
+    assert d["recomendada"] == "larga"
+    assert d["duracion_minima_recomendada_s"] > 0
+
+
+def test_prompt_con_nombre_desconocido_da_400():
+    r = client.get("/api/prompt?declared_name=Pepito")
+    assert r.status_code == 400
+    assert r.json()["error"]["code"] == "UNKNOWN_SPEAKER"
+
+
+def test_prompt_usa_alias_corto_para_la_minima():
+    r = client.get("/api/prompt?declared_name=José Gastelum")
+    assert r.status_code == 200
+    assert r.json()["minima"].lower() == "yo soy jose"
+
+
+def test_phrases_lista_15_mas_la_minima():
+    r = client.get("/api/phrases")
+    if r.status_code == 404:
+        pytest.skip("Sin audios de referencia en artifacts/frases")
+    d = r.json()
+    assert d["minima"] == "Yo soy <nombre>"
+    assert len(d["dataset"]) == 15

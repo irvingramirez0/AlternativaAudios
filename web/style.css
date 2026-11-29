@@ -66,4 +66,18 @@ th { color: var(--muted); font-weight: 500; font-size: var(--fs-small); text-tra
 .tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
 .hidden { display: none !important; }
 .err { color: var(--bad); font-size: var(--fs-small); margin-top: 10px; }
+.aviso { color: var(--muted); font-size: var(--fs-small); margin: 10px 0 0; }
+
+/* La frase a decir: el elemento más importante de la pantalla al grabar. */
+.guion-frase {
+  font-size: var(--fs-heading);
+  line-height: 1.45;
+  font-weight: 600;
+  padding: 14px 16px;
+  border-radius: 9px;
+  border: 1px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  margin-top: 6px;
+}
+.guion-frase.corta { border-color: var(--line); background: var(--panel-2); }
 audio { width: 100%; margin-top: 10px; }

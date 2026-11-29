@@ -21,12 +21,25 @@
 
   <section id="tab-probar">
     <div class="panel">
-      <div class="row">
-        <div>
+      <div class="row" style="margin-top:16px">
+        <div style="flex:1; min-width:260px">
           <label for="nombre">Persona declarada</label>
-          <input type="text" id="nombre" list="lista-nombres" placeholder="Ana Paulina">
+          <input type="text" id="nombre" list="lista-nombres" placeholder="Ana Paulina"
+                 style="width:100%; min-width:0">
           <datalist id="lista-nombres"></datalist>
         </div>
+      </div>
+
+      <div id="guion" class="hidden" style="margin-top:18px">
+        <label>Di esta frase</label>
+        <div class="guion-frase" id="frase-a-decir"></div>
+        <div class="row" style="margin-top:10px">
+          <button id="btn-minima" class="ghost">Usar la corta</button>
+          <button id="btn-larga" class="ghost">Usar la larga</button>
+          <button id="btn-escuchar" class="ghost">▶ Escuchar a esta persona</button>
+        </div>
+        <audio id="referencia" class="hidden" controls></audio>
+        <p id="aviso-guion" class="aviso"></p>
       </div>
 
       <div class="row" style="margin-top:16px">

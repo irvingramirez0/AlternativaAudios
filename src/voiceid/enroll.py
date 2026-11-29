@@ -12,6 +12,11 @@ from voiceid.catalog import PARTICIPANTS, enrolled_participants
 DATA_ROOT = Path("data/raw/Dataset voz")
 ARTIFACTS_ROOT = Path("artifacts/voices")
 
+# Por debajo de esta duración se usa el umbral del régimen corto. Medido: en
+# grabaciones de ~1.1 s ("Yo soy Nombre") la EER sube de 3.9% a 16.7%, así que
+# el umbral debe ser más permisivo o se rechazaría a todos los genuinos.
+LIMITE_CORTO_S = 2.5
+
 
 class MissingDataError(Exception):
     """Faltan archivos del dataset para la operación pedida."""
@@ -122,12 +127,40 @@ def load_threshold_for(model, out_dir=ARTIFACTS_ROOT):
     return load_threshold(model, out_dir)
 
 
-def save_threshold(model, threshold, eer=None, auc=None, out_dir=ARTIFACTS_ROOT):
+def _leer_threshold_json(model, out_dir=ARTIFACTS_ROOT) -> dict:
+    ruta = Path(out_dir) / model / "threshold.json"
+    if not ruta.exists():
+        return {}
+    return json.loads(ruta.read_text(encoding="utf-8"))
+
+
+def threshold_for_duration(model, duracion_s: float, out_dir=ARTIFACTS_ROOT) -> float:
+    """Umbral según la duración del audio: corto si es breve, largo si no.
+
+    Si el régimen corto no fue calibrado, devuelve el umbral largo: es más
+    estricto, y equivocarse hacia el rechazo es preferible a inventar un valor
+    más permisivo sin datos que lo respalden.
+    """
+    datos = _leer_threshold_json(model, out_dir)
+    if not datos:
+        return 0.0
+    limite = float(datos.get("limite_corto_s", LIMITE_CORTO_S))
+    if duracion_s <= limite and "threshold_corto" in datos:
+        return float(datos["threshold_corto"])
+    return float(datos.get("threshold", 0.0))
+
+
+def save_threshold(model, threshold, eer=None, auc=None, out_dir=ARTIFACTS_ROOT,
+                   extra=None):
     ruta = Path(out_dir) / model / "threshold.json"
     ruta.parent.mkdir(parents=True, exist_ok=True)
-    ruta.write_text(json.dumps(
-        {"model": model, "threshold": round(float(threshold), 4),
-         "eer": None if eer is None else round(float(eer), 4),
-         "auc": None if auc is None else round(float(auc), 4)},
-        ensure_ascii=False, indent=2,
-    ), encoding="utf-8")
+    contenido = {
+        "model": model,
+        "threshold": round(float(threshold), 4),
+        "eer": None if eer is None else round(float(eer), 4),
+        "auc": None if auc is None else round(float(auc), 4),
+    }
+    if extra:
+        contenido.update(extra)
+    ruta.write_text(json.dumps(contenido, ensure_ascii=False, indent=2),
+                    encoding="utf-8")

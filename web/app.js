@@ -26,6 +26,71 @@ async function cargarHablantes() {
 }
 
 const MODELO = 'xvector';
+let guion = null;          // { minima, larga, recomendada, duracion_minima_recomendada_s }
+let variante = 'larga';    // 'larga' | 'minima'
+
+async function cargarGuion() {
+  const nombre = document.getElementById('nombre').value.trim();
+  const caja = document.getElementById('guion');
+  if (!nombre) { caja.classList.add('hidden'); guion = null; return; }
+
+  try {
+    const r = await fetch('/api/prompt?declared_name=' + encodeURIComponent(nombre));
+    if (!r.ok) { caja.classList.add('hidden'); guion = null; return; }
+    guion = await r.json();
+    caja.classList.remove('hidden');
+    pintarGuion();
+  } catch (_) {
+    caja.classList.add('hidden');
+  }
+}
+
+function pintarGuion() {
+  const el = document.getElementById('frase-a-decir');
+  const aviso = document.getElementById('aviso-guion');
+  if (!guion) return;
+
+  const texto = variante === 'minima' ? guion.minima : guion.larga;
+  el.textContent = '«' + texto + '»';
+  el.classList.toggle('corta', variante === 'minima');
+
+  if (variante === 'minima') {
+    aviso.textContent = 'La frase corta identifica con menos confianza. '
+      + 'Medido: la similitud baja de 0.971 a 0.933 y la tasa de error sube de '
+      + '3.9% a 16.7%. Funciona, pero la larga es más segura.';
+  } else {
+    aviso.textContent = 'Recomendada. Necesita unos '
+      + guion.duracion_minima_recomendada_s.toFixed(1) + ' s de habla para '
+      + 'identificar con confianza.';
+  }
+  document.getElementById('referencia').classList.add('hidden');
+}
+
+document.getElementById('nombre').addEventListener('input', cargarGuion);
+document.getElementById('nombre').addEventListener('change', cargarGuion);
+
+document.getElementById('btn-minima').addEventListener('click', () => {
+  variante = 'minima';
+  pintarGuion();
+});
+
+document.getElementById('btn-larga').addEventListener('click', () => {
+  variante = 'larga';
+  pintarGuion();
+});
+
+document.getElementById('btn-escuchar').addEventListener('click', () => {
+  const nombre = document.getElementById('nombre').value.trim();
+  if (!nombre) return;
+  const audio = document.getElementById('referencia');
+  audio.src = '/api/prompt-audio?declared_name=' + encodeURIComponent(nombre)
+    + '&frase=' + (variante === 'minima' ? 'minima' : '1');
+  audio.classList.remove('hidden');
+  audio.play().catch(() => {
+    document.getElementById('aviso-guion').textContent =
+      'No hay audio de referencia para esta persona, o el navegador lo bloqueó.';
+  });
+});
 
 async function cargarCapas() {
   const ol = document.getElementById('lista-capas');
@@ -124,8 +189,10 @@ function pintarResultado(d) {
   const f = document.getElementById('v-frase');
   f.className = 'verdict ' + (d.phrase_ok ? 'ok' : 'bad');
   f.textContent = d.phrase_ok ? '✔ Frase correcta' : '✘ Frase incorrecta';
+  const cual = d.phrase_id === 'minima' ? '«Yo soy <nombre>»'
+    : d.phrase_id ? `frase ${d.phrase_id} del dataset` : '';
   document.getElementById('t-transcript').textContent =
-    '«' + (d.transcript || '(sin transcripción)') + '»';
+    '«' + (d.transcript || '(sin transcripción)') + '»' + (cual ? ' · reconocida como ' + cual : '');
 
   const v = document.getElementById('v-voz');
   v.className = 'verdict ' + (d.speaker_ok ? 'ok' : 'bad');

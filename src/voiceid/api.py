@@ -187,9 +187,91 @@ def _serializar(res) -> dict:
             "ranking": res.ranking,
         },
         "phrase_similarity": res.phrase_similarity,
+        "phrase_id": res.phrase_id,
         "model": res.model,
         "timings_ms": res.timings_ms,
     }
+
+
+RUTA_FRASES = ARTIFACTS / "frases"
+
+
+@app.get("/api/prompt")
+def prompt(declared_name: str):
+    """Frase exacta que la persona debe decir, con su nombre rellenado."""
+    from voiceid.catalog import resolve_participant
+    from voiceid.phrase import texto_minimo
+
+    p = resolve_participant(declared_name)
+    if p is None:
+        return _error("UNKNOWN_SPEAKER",
+                      f"'{declared_name}' no está en el catálogo.")
+    if not p.enrolled:
+        return _error("UNKNOWN_SPEAKER",
+                      f"'{p.name}' es participante externo, sin huella enrolada.")
+
+    limite = 2.5
+    try:
+        from voiceid.enroll import _leer_threshold_json
+        limite = float(_leer_threshold_json("xvector").get("limite_corto_s", limite))
+    except Exception:
+        pass
+
+    return {
+        "declared": p.name,
+        "minima": texto_minimo(p),
+        "larga": f"Yo soy {p.name} y mi voz es mi clave de acceso al sistema",
+        "recomendada": "larga",
+        "duracion_minima_recomendada_s": limite,
+        "nota": (
+            "La frase larga da una huella más fiable: medido, la similitud baja de "
+            "0.971 a 0.933 con 'Yo soy <nombre>' y la EER sube de 3.9% a 16.7%."
+        ),
+    }
+
+
+@app.get("/api/phrases")
+def phrases():
+    """Las 15 frases del dataset y la versión mínima."""
+    from voiceid.catalog import PHRASES
+
+    if not RUTA_FRASES.is_dir():
+        return _error("NO_AUDIO",
+                      "No hay audios de referencia. Ejecute scripts/enroll.py.", 404)
+    return {
+        "minima": "Yo soy <nombre>",
+        "larga": "Yo soy <nombre> y mi voz es mi clave de acceso al sistema",
+        "dataset": [{"id": p.id, "template": p.template, "instruccion": p.instruction}
+                    for p in PHRASES],
+    }
+
+
+@app.get("/api/prompt-audio")
+def prompt_audio(declared_name: str, frase: str = "larga"):
+    """Audio de referencia de la propia persona para imitar el tono y el ritmo.
+
+    No se usa para verificar: es solo guía para quien graba.
+    """
+    from voiceid.catalog import resolve_participant
+
+    p = resolve_participant(declared_name)
+    if p is None or not p.enrolled:
+        return _error("UNKNOWN_SPEAKER", f"'{declared_name}' no está enrolado.")
+
+    if frase == "minima":
+        # Frase 1 completa: contiene "Yo soy <nombre>" en el mismo tono.
+        ruta = RUTA_FRASES / f"{p.folder}-frase1.wav"
+        nota = "Fragmento de la frase 1 completa; di solo la parte inicial."
+    elif frase.isdigit() and 1 <= int(frase) <= 15:
+        ruta = RUTA_FRASES / f"{p.folder}-frase{frase}.wav"
+        nota = f"Frase {frase} de {p.name}."
+    else:
+        return _error("INVALID_PHRASE", "Use frase=larga, minima o un número 1-15.")
+
+    if not ruta.exists():
+        return _error("NO_AUDIO", f"Falta la referencia {ruta.name}.", 404)
+    return FileResponse(ruta, media_type="audio/wav",
+                        headers={"X-Nota": nota})
 
 
 if WEB_DIR.is_dir():

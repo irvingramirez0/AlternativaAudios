@@ -7,8 +7,8 @@ from pathlib import Path
 from voiceid.audio import preprocess_file
 from voiceid.catalog import UnknownSpeakerError, resolve_participant
 from voiceid.embedders.registry import get_embedder
-from voiceid.enroll import load_enrollment, load_threshold
-from voiceid.phrase import match_phrase
+from voiceid.enroll import LIMITE_CORTO_S, load_enrollment, threshold_for_duration
+from voiceid.phrase import match_any_phrase, match_phrase
 from voiceid.scoring import rank
 
 
@@ -26,6 +26,7 @@ class VerifyResult:
     threshold: float
     model: str
     phrase_similarity: float = 0.0
+    phrase_id: object = None          # id de la frase reconocida (1..15 o "minima")
     ranking: list[tuple[str, float]] = field(default_factory=list)
     timings_ms: dict = field(default_factory=dict)
 
@@ -52,11 +53,13 @@ def verify(
     audio_path: str | Path,
     declared_name: str,
     model: str = "xvector",
-    phrase_id: int = 1,
+    phrase_id: object = None,
     device: str = "cpu",
     transcriber=None,
     embedder=None,
 ) -> VerifyResult:
+    """`phrase_id=None` acepta cualquiera de las 15 frases del dataset más la
+    versión mínima 'Yo soy <nombre>'. Un id concreto exige esa frase."""
     t0 = time.perf_counter()
 
     participante = resolve_participant(declared_name)
@@ -77,7 +80,8 @@ def verify(
     t_pre = time.perf_counter()
 
     enrollments, names = load_enrollment(model)
-    umbral = load_threshold(model)
+    duracion = len(wav) / 16000
+    umbral = threshold_for_duration(model, duracion)
 
     if transcriber is None:
         from voiceid.asr import get_transcriber
@@ -85,7 +89,10 @@ def verify(
     transcript = transcriber.transcribe(wav)
     t_asr = time.perf_counter()
 
-    frase = match_phrase(transcript, participante, phrase_id=phrase_id)
+    if phrase_id is None:
+        frase = match_any_phrase(transcript, participante)
+    else:
+        frase = match_phrase(transcript, participante, phrase_id=phrase_id)
 
     if embedder is None:
         embedder = get_embedder(model, device=device)
@@ -112,6 +119,7 @@ def verify(
         threshold=umbral,
         model=model,
         phrase_similarity=frase.similarity,
+        phrase_id=frase.phrase_id,
         ranking=match.ranking,
         timings_ms={
             "preprocess": round((t_pre - t0) * 1000, 1),
