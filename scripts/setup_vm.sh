@@ -32,11 +32,11 @@ if [ ! -d "data/raw/Dataset voz" ]; then
   ZIP="Dataset voz.zip"
   if [ ! -f "$ZIP" ]; then
     echo "    Descargando desde el release de GitHub..."
+    # Descarga anónima: el repo es público, no hace falta gh ni token.
     # GitHub renombra los espacios de los assets a puntos.
-    gh release download dataset --pattern "Dataset*zip" --dir . --clobber
-    if [ ! -f "$ZIP" ]; then
-      mv Dataset.voz.zip "$ZIP" 2>/dev/null || true
-    fi
+    curl -fL --retry 3 -o "$ZIP" \
+      "https://github.com/irvingramirez0/AlternativaAudios/releases/download/dataset/Dataset.voz.zip" \
+      || { echo "ERROR: no se pudo descargar el dataset"; exit 1; }
   fi
   mkdir -p data/raw
   unzip -q -o "$ZIP" -d data/raw
