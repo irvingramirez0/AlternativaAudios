@@ -8,20 +8,6 @@ from voiceid.enroll import (
 )
 
 
-class EmbedderFalso:
-    """Devuelve un vector distinto y estable por carpeta, sin tocar torch."""
-    name = "fake"
-    dim = 8
-
-    def __init__(self, tabla):
-        self.tabla = tabla
-
-    def embed(self, wav, sr):
-        clave = str(getattr(wav, "folder_hint", "x"))
-        v = self.tabla.get(clave, np.ones(self.dim, dtype=np.float32))
-        return (v / np.linalg.norm(v)).astype(np.float32)
-
-
 def test_paths_for_devuelve_frases_y_mic_correctos():
     try:
         ps = paths_for("ana", 1, range(6, 9), "MicA")
