@@ -1,0 +1,34 @@
+[project]
+name = "voiceid"
+version = "0.1.0"
+description = "Verificación de frase e identidad de voz: alternativa a ECAPA-TDNN"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "numpy>=1.26,<2",
+  "scipy>=1.11",
+  "fastapi>=0.110",
+  "uvicorn[standard]>=0.29",
+  "python-multipart>=0.0.9",
+]
+
+[project.optional-dependencies]
+models = [
+  "torch>=2.2",
+  "torchaudio>=2.2",
+  "speechbrain>=1.0",
+  "faster-whisper>=1.0",
+]
+dev = ["pytest>=8.0", "httpx>=0.27"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+  "models: requiere pesos descargados; se omite si no están en caché",
+]
