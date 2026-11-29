@@ -14,6 +14,9 @@ from voiceid.textnorm import digits_to_words, normalize_text
 
 PHRASE_SIMILARITY_THRESHOLD = 0.80
 NAME_PRESENCE_THRESHOLD = 0.65
+# Para aceptar un nombre como variante se exige más que para detectarlo: si 0.65
+# bastara, "joseluis" pasaría por "joel" y "lanna" por "ana".
+NAME_VARIANT_THRESHOLD = 0.70
 
 # Identificador de la frase mínima. Se guarda como texto porque se mezcla con
 # los ids numéricos 1..15 del catálogo del dataset.
@@ -38,21 +41,67 @@ def _normalizar(s: str) -> str:
     return digits_to_words(normalize_text(s))
 
 
-def _nombre_presente(transcripcion: str, declared: Participant) -> bool:
-    """Busca el nombre o cualquiera de sus alias dentro de la transcripción."""
-    candidatos = {_normalizar(declared.name), _normalizar(declared.folder)}
-    candidatos |= {_normalizar(a) for a in declared.aliases}
-    palabras = transcripcion.split()
-    for cand in candidatos:
-        if not cand:
+def _es_variante_del_nombre(candidato: str, declared: Participant) -> bool:
+    """¿`candidato` es el mismo nombre, un alias suyo, o un error de ASR razonable?
+
+    Distinguir un error de transcripción de una persona distinta es el punto
+    delicado. Medido sobre el dataset: "irmin" (así transcribió Whisper "Irving")
+    se parece a "irving" menos de lo que "ana" se parece a "lanna", que son dos
+    personas distintas. Por eso la similitud sola no sirve como criterio.
+
+    Regla:
+      1. Coincidencia con el nombre, la carpeta o un alias declarado → sí.
+      2. Una forma contenida en la otra ("ana" dentro de "ana paulina") → sí.
+      3. Con la misma letra inicial y similitud >= 0.70 → sí (error de ASR).
+      4. Cualquier otra cosa → no.
+    """
+    if not candidato:
+        return False
+
+    conocidos = {_normalizar(declared.name), _normalizar(declared.folder)}
+    conocidos |= {_normalizar(a) for a in declared.aliases}
+    if candidato in conocidos:
+        return True
+
+    palabras = candidato.split()
+    for conocido in conocidos:
+        if not conocido:
             continue
-        if cand in transcripcion:
+        if conocido in palabras or candidato in conocido.split():
             return True
-        # Tolerancia a errores de transcripción en nombres cortos.
-        n_pal = len(cand.split())
-        for i in range(len(palabras) - n_pal + 1):
-            trozo = " ".join(palabras[i : i + n_pal])
-            if SequenceMatcher(None, cand, trozo).ratio() >= NAME_PRESENCE_THRESHOLD:
+
+    # Contención: "ana" frente a "ana paulina". Exige que empiecen igual, o
+    # "ana" quedaría contenida en "lanna", que es una persona distinta.
+    for conocido in conocidos:
+        if not conocido or conocido[0] != candidato[0]:
+            continue
+        if conocido in candidato or candidato in conocido:
+            if SequenceMatcher(None, conocido, candidato).ratio() >= NAME_VARIANT_THRESHOLD:
+                return True
+
+    # Posible error de Whisper: misma inicial y parecido suficiente.
+    if candidato[0] == _normalizar(declared.name)[:1]:
+        for conocido in conocidos:
+            if not conocido:
+                continue
+            if (conocido[0] == candidato[0]
+                    and SequenceMatcher(None, conocido, candidato).ratio()
+                    >= NAME_VARIANT_THRESHOLD):
+                return True
+    return False
+
+
+def _nombre_presente(transcripcion: str, declared: Participant) -> bool:
+    """Busca el nombre, sus alias, o un error de ASR aceptable dentro del texto."""
+    if not transcripcion:
+        return False
+    palabras = transcripcion.split()
+
+    # Ventanas de 1 a 3 palabras: los nombres tienen como mucho tres.
+    for tam in (1, 2, 3):
+        for i in range(len(palabras) - tam + 1):
+            trozo = " ".join(palabras[i:i + tam])
+            if _es_variante_del_nombre(trozo, declared):
                 return True
     return False
 
