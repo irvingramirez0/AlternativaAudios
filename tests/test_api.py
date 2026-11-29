@@ -109,10 +109,33 @@ def test_prompt_usa_alias_corto_para_la_minima():
     assert r.json()["minima"].lower() == "yo soy jose"
 
 
-def test_phrases_lista_15_mas_la_minima():
+def test_phrases_las_15_siempre_disponibles():
+    """Las frases existen aunque falten los audios de referencia."""
     r = client.get("/api/phrases")
-    if r.status_code == 404:
-        pytest.skip("Sin audios de referencia en artifacts/frases")
+    assert r.status_code == 200
     d = r.json()
     assert d["minima"] == "Yo soy <nombre>"
     assert len(d["dataset"]) == 15
+    assert isinstance(d["hay_audio_referencia"], bool)
+
+
+def test_verify_acepta_phrase_id_vacio_como_auto():
+    """Sin frase declarada, debe pasar la validación y fallar por otra razón."""
+    r = client.post(
+        "/api/verify",
+        files={"audio": ("a.wav", b"no soy audio", "audio/wav")},
+        data={"declared_name": "Ana Paulina", "model": "xvector", "phrase_id": ""},
+    )
+    # Falla por audio inválido, no por el phrase_id.
+    assert r.status_code == 400
+    assert r.json()["error"]["code"] == "AUDIO_INVALID"
+
+
+def test_verify_acepta_phrase_id_numerico():
+    r = client.post(
+        "/api/verify",
+        files={"audio": ("a.wav", b"no soy audio", "audio/wav")},
+        data={"declared_name": "Ana Paulina", "model": "xvector", "phrase_id": "6"},
+    )
+    assert r.status_code == 400
+    assert r.json()["error"]["code"] == "AUDIO_INVALID"

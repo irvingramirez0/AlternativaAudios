@@ -34,12 +34,28 @@
         <label>Di esta frase</label>
         <div class="guion-frase" id="frase-a-decir"></div>
         <div class="row" style="margin-top:10px">
-          <button id="btn-minima" class="ghost">Usar la corta</button>
-          <button id="btn-larga" class="ghost">Usar la larga</button>
+          <div>
+            <label for="selector-frase">Elegir frase</label>
+            <select id="selector-frase">
+              <option value="larga">Larga — recomendada</option>
+              <option value="minima">Corta — "Yo soy &lt;nombre&gt;"</option>
+            </select>
+          </div>
           <button id="btn-escuchar" class="ghost">▶ Escuchar a esta persona</button>
         </div>
         <audio id="referencia" class="hidden" controls></audio>
         <p id="aviso-guion" class="aviso"></p>
+        <details style="margin-top:10px">
+          <summary style="cursor:pointer; color:var(--muted); font-size:var(--fs-small)">
+            Usar una frase del dataset (6-15) en su lugar</summary>
+          <div class="row" style="margin-top:10px">
+            <div>
+              <label for="selector-dataset">Frase del dataset</label>
+              <select id="selector-dataset"></select>
+            </div>
+          </div>
+          <p class="aviso" id="aviso-dataset"></p>
+        </details>
       </div>
 
       <div class="row" style="margin-top:16px">

@@ -38,6 +38,7 @@ async function cargarGuion() {
     const r = await fetch('/api/prompt?declared_name=' + encodeURIComponent(nombre));
     if (!r.ok) { caja.classList.add('hidden'); guion = null; return; }
     guion = await r.json();
+    await cargarFrases();
     caja.classList.remove('hidden');
     pintarGuion();
   } catch (_) {
@@ -48,17 +49,29 @@ async function cargarGuion() {
 function pintarGuion() {
   const el = document.getElementById('frase-a-decir');
   const aviso = document.getElementById('aviso-guion');
+  const avisoDs = document.getElementById('aviso-dataset');
   if (!guion) return;
 
-  const texto = variante === 'minima' ? guion.minima : guion.larga;
-  el.textContent = '«' + texto + '»';
-  el.classList.toggle('corta', variante === 'minima');
-
-  if (variante === 'minima') {
-    aviso.textContent = 'La frase corta identifica con menos confianza. '
-      + 'Medido: la similitud baja de 0.971 a 0.933 y la tasa de error sube de '
-      + '3.9% a 16.7%. Funciona, pero la larga es más segura.';
+  const pid = document.getElementById('selector-dataset').value;
+  if (pid) {
+    // Frase del dataset elegida explícitamente.
+    const p = guion.dataset.find(x => String(x.id) === pid);
+    el.textContent = '«' + p.template + '»';
+    el.classList.remove('corta');
+    aviso.textContent = '';
+    avisoDs.textContent = 'Frase ' + p.id + ' del dataset: ' + p.instruccion
+      + '. No lleva tu nombre, así que la rama de contenido solo comprueba la similitud.';
+  } else if (variante === 'minima') {
+    el.textContent = '«' + guion.minima + '»';
+    el.classList.add('corta');
+    avisoDs.textContent = '';
+    aviso.textContent = 'La frase corta identifica con menos confianza. Medido: la '
+      + 'similitud baja de 0.971 a 0.933, la tasa de error sube de 3.9% a 16.7%, y '
+      + 'Whisper confunde nombres parecidos ("André", "Carl"). Funciona, pero la larga es más segura.';
   } else {
+    el.textContent = '«' + guion.larga + '»';
+    el.classList.remove('corta');
+    avisoDs.textContent = '';
     aviso.textContent = 'Recomendada. Necesita unos '
       + guion.duracion_minima_recomendada_s.toFixed(1) + ' s de habla para '
       + 'identificar con confianza.';
@@ -69,26 +82,43 @@ function pintarGuion() {
 document.getElementById('nombre').addEventListener('input', cargarGuion);
 document.getElementById('nombre').addEventListener('change', cargarGuion);
 
-document.getElementById('btn-minima').addEventListener('click', () => {
-  variante = 'minima';
+document.getElementById('selector-frase').addEventListener('change', e => {
+  variante = e.target.value;
+  document.getElementById('selector-dataset').value = '';
   pintarGuion();
 });
 
-document.getElementById('btn-larga').addEventListener('click', () => {
-  variante = 'larga';
-  pintarGuion();
-});
+document.getElementById('selector-dataset').addEventListener('change', pintarGuion);
+
+async function cargarFrases() {
+  try {
+    const r = await fetch('/api/phrases');
+    if (!r.ok) return;
+    const d = await r.json();
+    const sel = document.getElementById('selector-dataset');
+    sel.innerHTML = '<option value="">— ninguna —</option>';
+    d.dataset.forEach(p => {
+      const o = document.createElement('option');
+      o.value = p.id;
+      o.textContent = p.id + '. ' + p.template.slice(0, 58) + '…';
+      sel.appendChild(o);
+    });
+    if (guion) guion.dataset = d.dataset;
+  } catch (_) {}
+}
 
 document.getElementById('btn-escuchar').addEventListener('click', () => {
   const nombre = document.getElementById('nombre').value.trim();
   if (!nombre) return;
+  const pid = document.getElementById('selector-dataset').value;
+  const frase = pid || (variante === 'minima' ? 'minima' : '1');
   const audio = document.getElementById('referencia');
   audio.src = '/api/prompt-audio?declared_name=' + encodeURIComponent(nombre)
-    + '&frase=' + (variante === 'minima' ? 'minima' : '1');
+    + '&frase=' + frase;
   audio.classList.remove('hidden');
   audio.play().catch(() => {
     document.getElementById('aviso-guion').textContent =
-      'No hay audio de referencia para esta persona, o el navegador lo bloqueó.';
+      'No hay audio de referencia para esta frase, o el navegador lo bloqueó.';
   });
 });
 
@@ -166,6 +196,10 @@ document.getElementById('btn-verificar').addEventListener('click', async () => {
   fd.append('audio', estado.blob, 'audio.wav');
   fd.append('declared_name', nombre);
   fd.append('model', MODELO);
+  // Si se eligió una frase concreta del dataset, se exige esa; si no, se acepta
+  // cualquiera de las 15 más la mínima.
+  const pid = document.getElementById('selector-dataset').value;
+  if (pid) fd.append('phrase_id', pid);
 
   const btn = document.getElementById('btn-verificar');
   btn.disabled = true;

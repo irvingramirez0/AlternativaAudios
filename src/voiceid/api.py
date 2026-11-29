@@ -84,7 +84,7 @@ async def verify_endpoint(
     audio: UploadFile = File(...),
     declared_name: str = Form(...),
     model: str = Form("xvector"),
-    phrase_id: int = Form(1),
+    phrase_id: str = Form(""),
     device: str = Form("cpu"),
 ):
     if model not in available_models():
@@ -92,10 +92,15 @@ async def verify_endpoint(
                       f"Modelo '{model}'. Disponibles: {', '.join(available_models())}")
     from voiceid.verify import verify as _verify
 
+    # Vacío o "auto" significa: acepta cualquiera de las 15 frases + la mínima.
+    pid = None
+    if phrase_id.strip() and phrase_id.strip() != "auto":
+        pid = int(phrase_id) if phrase_id.strip().isdigit() else phrase_id.strip()
+
     ruta = await _guardar_temporal(audio)
     try:
         res = _verify(ruta, declared_name, model=model,
-                      phrase_id=phrase_id, device=device)
+                      phrase_id=pid, device=device)
         return _serializar(res)
     except UnknownSpeakerError as exc:
         return _error("UNKNOWN_SPEAKER", str(exc))
@@ -235,14 +240,12 @@ def phrases():
     """Las 15 frases del dataset y la versión mínima."""
     from voiceid.catalog import PHRASES
 
-    if not RUTA_FRASES.is_dir():
-        return _error("NO_AUDIO",
-                      "No hay audios de referencia. Ejecute scripts/enroll.py.", 404)
     return {
         "minima": "Yo soy <nombre>",
         "larga": "Yo soy <nombre> y mi voz es mi clave de acceso al sistema",
         "dataset": [{"id": p.id, "template": p.template, "instruccion": p.instruction}
                     for p in PHRASES],
+        "hay_audio_referencia": RUTA_FRASES.is_dir(),
     }
 
 
