@@ -13,8 +13,13 @@ class AsrNotAvailableError(Exception):
 
 
 class Transcriber:
-    def __init__(self, model_size: str = "small", device: str = "cpu",
-                 compute_type: str = "int8", beam_size: int = 5):
+    def __init__(self, model_size: str = "base", device: str = "cpu",
+                 compute_type: str = "int8", beam_size: int = 1):
+        """Medido en la VM (n2-standard-4, 4 s de audio, español):
+        tiny 403 ms · base 701 ms · small 2054 ms — los tres transcriben
+        correctamente la frase de enrolamiento. Se usa `base` con beam=1
+        porque la latencia en vivo importa y la frase es conocida de antemano.
+        """
         try:
             from faster_whisper import WhisperModel
         except ImportError as exc:
@@ -54,8 +59,8 @@ class Transcriber:
 _CACHE: dict[tuple[str, str], Transcriber] = {}
 
 
-def get_transcriber(model_size: str = "small", device: str = "cpu",
-                    beam_size: int = 5) -> Transcriber:
+def get_transcriber(model_size: str = "base", device: str = "cpu",
+                    beam_size: int = 1) -> Transcriber:
     llave = (model_size, device)
     if llave not in _CACHE:
         _CACHE[llave] = Transcriber(model_size=model_size, device=device,

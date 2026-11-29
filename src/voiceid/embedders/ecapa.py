@@ -1,5 +1,7 @@
 """Referencia: ECAPA-TDNN de SpeechBrain (192 dimensiones)."""
 
+import os
+
 import numpy as np
 
 from voiceid.audio import TARGET_SR
@@ -52,6 +54,9 @@ class ECAPATDNN:
 
         self._torch = torch
         self.device = device
+        # Torch se autolimita a 2 hilos por defecto. Medido en la VM: ECAPA pasa
+        # de 695 ms a 497 ms con 4 hilos sobre una grabación de 4 s.
+        torch.set_num_threads(min(4, os.cpu_count() or 2))
         try:
             self._clf = EncoderClassifier.from_hparams(
                 source="speechbrain/spkrec-ecapa-voxceleb",
