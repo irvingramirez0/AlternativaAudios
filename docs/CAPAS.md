@@ -7,8 +7,13 @@ métricas reales medidas sobre el dataset.
 
 ## 1. Qué recibe y qué devuelve
 
-Recibe un WAV de una persona diciendo *"Yo soy \<nombre\> y mi voz es mi clave de acceso al
-sistema"*. Devuelve una de cuatro respuestas:
+Recibe un WAV con una de estas frases:
+
+- **Larga (recomendada):** *"Yo soy \<nombre\> y mi voz es mi clave de acceso al sistema"*
+- **Corta:** *"Yo soy \<nombre\>"*
+- **Cualquiera de las 15 del dataset** (pangramas, preguntas, etc.)
+
+Devuelve una de estas respuestas:
 
 | Frase | Voz | Resultado |
 |---|---|---|
@@ -19,6 +24,35 @@ sistema"*. Devuelve una de cuatro respuestas:
 
 Son dos ramas en paralelo y una decisión conjunta. Ninguna rama sola es suficiente:
 decir la frase correcta no prueba identidad, y sonar como alguien no prueba que dijo la frase.
+
+### La frase corta funciona, pero está medida como frágil
+
+Los datos no son mi opinión, son mediciones sobre los 17 internos:
+
+| | Frase larga (4.0 s) | "Yo soy \<nombre\>" (1.1 s) |
+|---|---|---|
+| Similitud media del genuino | 0.971 | 0.933 |
+| Umbral calibrado | 0.96 | **0.90** |
+| EER | 3.9 % | **16.7 %** |
+| AUC | 0.9957 | 0.8933 |
+| Top-1 | 17/17 | 15/17 |
+
+El sistema **acepta la frase corta** con su propio umbral, pero la página recomienda la larga.
+Con 1.1 s de audio la información no alcanza: la varianza del embedding se dispara y Whisper
+confunde nombres parecidos ("André" por Andrea, "Carl" por Carlos, "gracias" por nada).
+
+Se probó mejorar el ASR para la frase corta. Resultados sobre 6 recortes reales:
+
+| Configuración | Nombres correctos |
+|---|---|
+| `base` beam=1 (actual) | 3/6 |
+| `base` beam=5 | 3/6 |
+| `small` beam=1 | 4/6 |
+| `base` + contexto previo | 4/6 |
+
+Ninguna resuelve el caso: Ana y Andrea —los nombres más parecidos del dataset— fallan en
+todas. La conclusión es que el problema es la falta de información en 1.1 s, no la
+configuración del ASR.
 
 ---
 
@@ -132,13 +166,21 @@ Si solo se verificara la frase, cualquiera que memorice la contraseña pasaría.
 Si solo se verificara la voz, una grabación de la persona real pasaría sin decir nada.
 Las dos ramas juntas exigen **estar presente** y **saber qué decir**.
 
-El texto transcrito se compara con la frase esperada usando dos condiciones a la vez:
+El texto transcrito se compara contra las frases aceptables usando dos condiciones:
 
 1. **Similitud del texto completo** ≥ 0.80 (`difflib.SequenceMatcher` sobre textos
    normalizados: sin acentos, sin puntuación, dígitos convertidos a palabra).
 2. **El nombre declarado aparece** en la transcripción, aceptando alias
    (`gastelum`, `armando`, `jose gastelum` → José Gastelum).
 
-Ambas son necesarias. Lo comprobé con datos reales: *"yo soy Irving y mi voz es mi clave de
-acceso al sistema"* declarado como Ana da **0.887 de similitud**, por encima del umbral.
-Sin la segunda condición, el sistema aceptaría a cualquiera que memorice la frase.
+La segunda condición **solo se aplica a las frases que llevan el nombre en su plantilla**
+(las 1–5 y la mínima). Exigirla en un pangrama sería imposible de cumplir.
+
+Ambas condiciones se exigen juntas en las frases con nombre. Lo comprobé con datos reales:
+*"yo soy Irving y mi voz es mi clave de acceso al sistema"* declarado como Ana da
+**0.887 de similitud**, por encima del umbral. Sin la segunda condición, el sistema
+aceptaría a cualquiera que memorice la frase.
+
+Cuando no se declara una frase concreta, el sistema prueba las 16 opciones (15 del dataset
+más la mínima) y se queda con la de mayor similitud. No basta con devolver la primera que
+pase: si la persona dijo el pangrama 10, se reporta el 10 y no el 6.
