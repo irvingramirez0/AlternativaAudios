@@ -1,0 +1,191 @@
+const estado = { blob: null, grabando: false, recorder: null, trozos: [] };
+
+document.querySelectorAll('.tabs button').forEach(b => {
+  b.addEventListener('click', () => {
+    document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-selected', 'false'));
+    b.setAttribute('aria-selected', 'true');
+    ['probar', 'capas', 'eval'].forEach(t =>
+      document.getElementById('tab-' + t).classList.toggle('hidden', t !== b.dataset.tab));
+    if (b.dataset.tab === 'capas') cargarCapas();
+  });
+});
+
+async function cargarHablantes() {
+  try {
+    const r = await fetch('/api/speakers?model=xvector');
+    if (!r.ok) return;
+    const lista = await r.json();
+    const dl = document.getElementById('lista-nombres');
+    dl.innerHTML = '';
+    lista.forEach(p => {
+      const o = document.createElement('option');
+      o.value = p.name;
+      dl.appendChild(o);
+    });
+  } catch (_) {}
+}
+
+async function cargarCapas() {
+  const modelo = document.getElementById('modelo-capas').value;
+  const ol = document.getElementById('lista-capas');
+  ol.innerHTML = '<li>Cargando…</li>';
+  try {
+    const r = await fetch('/api/layers?model=' + modelo);
+    const d = await r.json();
+    ol.innerHTML = '';
+    d.layers.forEach(c => {
+      const li = document.createElement('li');
+      li.innerHTML = `<strong>${c.nombre}</strong>
+        <span style="color:var(--muted)"> → ${c.salida}</span><br>
+        <span style="font-family:system-ui; font-size:13px">${c.descripcion}</span>`;
+      ol.appendChild(li);
+    });
+  } catch (e) {
+    ol.innerHTML = '<li>Error al cargar las capas.</li>';
+  }
+}
+
+document.getElementById('modelo-capas').addEventListener('change', cargarCapas);
+
+document.getElementById('archivo').addEventListener('change', e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  estado.blob = f;
+  const p = document.getElementById('reproductor');
+  p.src = URL.createObjectURL(f);
+  p.classList.remove('hidden');
+  document.getElementById('btn-verificar').disabled = false;
+});
+
+document.getElementById('btn-grabar').addEventListener('click', async () => {
+  const err = document.getElementById('error');
+  err.textContent = '';
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    err.textContent = 'Este navegador no permite grabar aquí. Se necesita https:// o localhost. Sube un archivo WAV.';
+    return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    estado.trozos = [];
+    estado.recorder = new MediaRecorder(stream);
+    estado.recorder.ondataavailable = e => estado.trozos.push(e.data);
+    estado.recorder.onstop = () => {
+      estado.blob = new Blob(estado.trozos, { type: 'audio/webm' });
+      const p = document.getElementById('reproductor');
+      p.src = URL.createObjectURL(estado.blob);
+      p.classList.remove('hidden');
+      document.getElementById('btn-verificar').disabled = false;
+      stream.getTracks().forEach(t => t.stop());
+    };
+    estado.recorder.start();
+    document.getElementById('btn-grabar').disabled = true;
+    document.getElementById('btn-detener').disabled = false;
+  } catch (e) {
+    err.textContent = 'No se pudo acceder al micrófono: ' + e.message;
+  }
+});
+
+document.getElementById('btn-detener').addEventListener('click', () => {
+  if (estado.recorder && estado.recorder.state !== 'inactive') estado.recorder.stop();
+  document.getElementById('btn-grabar').disabled = false;
+  document.getElementById('btn-detener').disabled = true;
+});
+
+document.getElementById('btn-verificar').addEventListener('click', async () => {
+  const err = document.getElementById('error');
+  err.textContent = '';
+  const nombre = document.getElementById('nombre').value.trim();
+  if (!nombre) { err.textContent = 'Escribe el nombre de la persona declarada.'; return; }
+  if (!estado.blob) { err.textContent = 'Graba o sube un audio primero.'; return; }
+
+  const fd = new FormData();
+  fd.append('audio', estado.blob, 'audio.wav');
+  fd.append('declared_name', nombre);
+  fd.append('model', document.getElementById('modelo').value);
+
+  const btn = document.getElementById('btn-verificar');
+  btn.disabled = true;
+  btn.textContent = 'Procesando…';
+  try {
+    const r = await fetch('/api/verify', { method: 'POST', body: fd });
+    const d = await r.json();
+    if (!r.ok) { err.textContent = d.error?.message || 'Error desconocido'; return; }
+    pintarResultado(d);
+  } catch (e) {
+    err.textContent = 'Error de red: ' + e.message;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Verificar';
+  }
+});
+
+function pintarResultado(d) {
+  document.getElementById('resultado').classList.remove('hidden');
+
+  const f = document.getElementById('v-frase');
+  f.className = 'verdict ' + (d.phrase_ok ? 'ok' : 'bad');
+  f.textContent = d.phrase_ok ? '✔ Frase correcta' : '✘ Frase incorrecta';
+  document.getElementById('t-transcript').textContent =
+    '«' + (d.transcript || '(sin transcripción)') + '»';
+
+  const v = document.getElementById('v-voz');
+  v.className = 'verdict ' + (d.speaker_ok ? 'ok' : 'bad');
+  v.textContent = d.speaker_ok ? '✔ Voz coincide' : '✘ Voz no coincide';
+  document.getElementById('t-voz').textContent =
+    `Mejor candidato: ${d.scores.best_match} · ${d.scores.similarity.toFixed(3)} ` +
+    `(umbral ${d.scores.threshold.toFixed(3)}) · modelo ${d.model}`;
+
+  const dec = document.getElementById('decision');
+  dec.className = 'final ' + d.decision;
+  dec.innerHTML = `<div class="verdict ${d.decision === 'accept' ? 'ok' : 'bad'}">
+      ${d.decision === 'accept' ? '✔ ACEPTAR' : '✘ RECHAZAR'}</div>
+    <p style="margin:6px 0 0">${d.reason}</p>
+    <p class="mono" style="color:var(--muted); margin:8px 0 0">
+      ${Object.entries(d.timings_ms).map(([k, v]) => `${k} ${v} ms`).join(' · ')}
+    </p>`;
+
+  const tb = document.querySelector('#tabla-ranking tbody');
+  tb.innerHTML = '';
+  const maxS = Math.max(...d.scores.ranking.map(r => r[1]), 0.0001);
+  d.scores.ranking.forEach(([folder, s]) => {
+    const tr = document.createElement('tr');
+    const cls = s >= d.scores.threshold ? 'ok' : '';
+    tr.innerHTML = `<td>${folder}</td>
+      <td class="mono">${s.toFixed(3)}</td>
+      <td><div class="bar"><i style="width:${(s / maxS) * 100}%;${cls ? 'background:var(--ok)' : ''}"></i></div></td>`;
+    tb.appendChild(tr);
+  });
+}
+
+document.getElementById('btn-eval').addEventListener('click', async () => {
+  const modelo = document.getElementById('modelo-eval').value;
+  const out = document.getElementById('eval-salida');
+  out.innerHTML = 'Cargando…';
+  const r = await fetch('/api/eval?model=' + modelo);
+  if (!r.ok) {
+    out.innerHTML = '<p class="err">Aún no hay reporte. Ejecuta scripts/evaluate.py</p>';
+    return;
+  }
+  const d = await r.json();
+  const pct = x => (x * 100).toFixed(2) + '%';
+  out.innerHTML = `
+    <table>
+      <tr><th>Umbral calibrado</th><td class="mono">${d.threshold}</td></tr>
+      <tr><th>EER</th><td class="mono">${pct(d.eer)}</td></tr>
+      <tr><th>AUC</th><td class="mono">${d.auc}</td></tr>
+      <tr><th>FAR / FRR</th><td class="mono">${pct(d.far)} / ${pct(d.frr)}</td></tr>
+      <tr><th>Accuracy 1:N</th><td class="mono">${pct(d.identity_1n_accuracy)}</td></tr>
+      <tr><th>Rechazo de externos</th><td class="mono">${d.external_rejection_rate === null ? 'n/d' : pct(d.external_rejection_rate)}</td></tr>
+      <tr><th>Dimensión</th><td class="mono">${d.dim}</td></tr>
+    </table>
+    <p style="color:var(--muted); font-size:13px; margin-top:12px">${d.note}</p>`;
+});
+
+if (location.protocol === 'http:' && !['localhost', '127.0.0.1'].includes(location.hostname)) {
+  const a = document.getElementById('aviso-http');
+  a.classList.remove('hidden');
+  a.textContent = 'Aviso: estás en http:// sobre una IP. Los navegadores bloquean el micrófono '
+    + 'fuera de localhost o https://. Usa un túnel https (cloudflared) o sube un archivo WAV.';
+}
+
+cargarHablantes();

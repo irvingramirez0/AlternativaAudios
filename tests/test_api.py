@@ -1,0 +1,86 @@
+import io
+import wave
+
+import numpy as np
+import pytest
+from fastapi.testclient import TestClient
+
+from voiceid.api import app
+
+client = TestClient(app)
+
+
+def wav_bytes(seg=1.0, freq=200.0, sr=16000):
+    t = np.arange(int(seg * sr)) / sr
+    data = (0.3 * np.sin(2 * np.pi * freq * t)).astype(np.float32)
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(sr)
+        w.writeframes((data * 32767).astype(np.int16).tobytes())
+    return buf.getvalue()
+
+
+def test_health():
+    r = client.get("/api/health")
+    assert r.status_code == 200
+    assert "status" in r.json()
+
+
+def test_models_lista_xvector_y_ecapa():
+    r = client.get("/api/models")
+    assert r.status_code == 200
+    nombres = {m["name"] for m in r.json()}
+    assert nombres == {"xvector", "ecapa"}
+
+
+def test_speakers_devuelve_17():
+    r = client.get("/api/speakers?model=xvector")
+    if r.status_code != 200:
+        pytest.skip("Sin huellas enroladas")
+    assert len(r.json()) == 17
+
+
+def test_verify_nombre_desconocido_da_400():
+    r = client.post(
+        "/api/verify",
+        files={"audio": ("a.wav", wav_bytes(), "audio/wav")},
+        data={"declared_name": "Pepito", "model": "xvector"},
+    )
+    assert r.status_code == 400
+    assert r.json()["error"]["code"] == "UNKNOWN_SPEAKER"
+
+
+def test_verify_modelo_desconocido_da_400():
+    r = client.post(
+        "/api/verify",
+        files={"audio": ("a.wav", wav_bytes(), "audio/wav")},
+        data={"declared_name": "Ana Paulina", "model": "inexistente"},
+    )
+    assert r.status_code == 400
+    assert r.json()["error"]["code"] == "MODEL_NOT_AVAILABLE"
+
+
+def test_verify_audio_invalido_da_400():
+    r = client.post(
+        "/api/verify",
+        files={"audio": ("a.wav", b"no soy audio", "audio/wav")},
+        data={"declared_name": "Ana Paulina", "model": "xvector"},
+    )
+    assert r.status_code == 400
+    assert r.json()["error"]["code"] == "AUDIO_INVALID"
+
+
+def test_index_sirve_la_pagina():
+    r = client.get("/")
+    assert r.status_code == 200
+    assert "voiceid" in r.text.lower()
+
+
+def test_layers_devuelve_9_capas():
+    r = client.get("/api/layers?model=xvector")
+    assert r.status_code == 200
+    d = r.json()
+    assert d["dim"] == 512
+    assert len(d["layers"]) == 9

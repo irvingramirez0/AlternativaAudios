@@ -71,11 +71,13 @@ def verify(
             f"'{participante.name}' es participante externo y no tiene huella enrolada."
         )
 
-    enrollments, names = load_enrollment(model)
-    umbral = load_threshold(model)
-
+    # Validar el audio ANTES de cargar huellas: un WAV corrupto debe responder
+    # AUDIO_INVALID, no NOT_ENROLLED, aunque falte el enrolamiento.
     wav = preprocess_file(audio_path)
     t_pre = time.perf_counter()
+
+    enrollments, names = load_enrollment(model)
+    umbral = load_threshold(model)
 
     if transcriber is None:
         from voiceid.asr import get_transcriber

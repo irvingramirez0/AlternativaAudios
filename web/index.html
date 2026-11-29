@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>voiceid · verificación de voz</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <h1>Verificación de frase e identidad de voz</h1>
+  <div class="sub">voiceid · alternativa a ECAPA-TDNN con x-vector (TDNN) · los datos de esta página son biometría real</div>
+</header>
+
+<main>
+  <div class="tabs" role="tablist">
+    <button role="tab" aria-selected="true" data-tab="probar">Probar</button>
+    <button role="tab" aria-selected="false" data-tab="capas">Cómo decide</button>
+    <button role="tab" aria-selected="false" data-tab="eval">Evaluación</button>
+  </div>
+
+  <section id="tab-probar">
+    <div class="panel">
+      <div class="row">
+        <div>
+          <label for="modelo">Modelo</label>
+          <select id="modelo">
+            <option value="xvector">x-vector (TDNN) — alternativa</option>
+            <option value="ecapa">ECAPA-TDNN — referencia</option>
+          </select>
+        </div>
+        <div>
+          <label for="nombre">Persona declarada</label>
+          <input type="text" id="nombre" list="lista-nombres" placeholder="Ana Paulina">
+          <datalist id="lista-nombres"></datalist>
+        </div>
+      </div>
+
+      <div class="row" style="margin-top:16px">
+        <button id="btn-grabar" class="ghost">● Grabar</button>
+        <button id="btn-detener" class="ghost" disabled>■ Detener</button>
+        <input type="file" id="archivo" accept="audio/wav,audio/*">
+        <button id="btn-verificar" disabled>Verificar</button>
+      </div>
+      <audio id="reproductor" controls class="hidden"></audio>
+      <div id="error" class="err"></div>
+      <div id="aviso-http" class="err hidden"></div>
+    </div>
+
+    <div class="panel hidden" id="resultado">
+      <div class="cards">
+        <div class="card">
+          <h3>Rama de contenido</h3>
+          <div id="v-frase" class="verdict"></div>
+          <p id="t-transcript" class="mono" style="color:var(--muted); margin:10px 0 0"></p>
+        </div>
+        <div class="card">
+          <h3>Rama de identidad</h3>
+          <div id="v-voz" class="verdict"></div>
+          <p id="t-voz" class="mono" style="color:var(--muted); margin:10px 0 0"></p>
+        </div>
+      </div>
+      <div id="decision" class="final" style="margin-top:12px"></div>
+      <table style="margin-top:16px" id="tabla-ranking">
+        <thead><tr><th>Candidato</th><th>Similitud</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="tab-capas" class="hidden">
+    <div class="panel">
+      <div class="row">
+        <div>
+          <label for="modelo-capas">Modelo</label>
+          <select id="modelo-capas">
+            <option value="xvector">x-vector (TDNN)</option>
+            <option value="ecapa">ECAPA-TDNN</option>
+          </select>
+        </div>
+      </div>
+      <ol id="lista-capas" class="mono" style="margin-top:16px; line-height:1.9"></ol>
+    </div>
+  </section>
+
+  <section id="tab-eval" class="hidden">
+    <div class="panel">
+      <div class="row">
+        <div>
+          <label for="modelo-eval">Modelo</label>
+          <select id="modelo-eval">
+            <option value="xvector">x-vector (TDNN)</option>
+            <option value="ecapa">ECAPA-TDNN</option>
+          </select>
+        </div>
+        <button id="btn-eval">Cargar reporte</button>
+      </div>
+      <div id="eval-salida" style="margin-top:16px"></div>
+    </div>
+  </section>
+</main>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
