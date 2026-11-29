@@ -32,7 +32,11 @@ if [ ! -d "data/raw/Dataset voz" ]; then
   ZIP="Dataset voz.zip"
   if [ ! -f "$ZIP" ]; then
     echo "    Descargando desde el release de GitHub..."
-    gh release download dataset --pattern "Dataset voz.zip" --dir . --clobber
+    # GitHub renombra los espacios de los assets a puntos.
+    gh release download dataset --pattern "Dataset*zip" --dir . --clobber
+    if [ ! -f "$ZIP" ]; then
+      mv Dataset.voz.zip "$ZIP" 2>/dev/null || true
+    fi
   fi
   mkdir -p data/raw
   unzip -q -o "$ZIP" -d data/raw
