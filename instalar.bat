@@ -59,6 +59,15 @@ exit /b 1
 echo   Encontrado: !PY!
 !PY! --version
 
+REM --- 1b. Comprobar requisitos (disco, internet, version) --------------------
+!PY! scripts\verificar_requisitos.py
+if errorlevel 1 (
+    echo.
+    echo   Corrige lo anterior y vuelve a ejecutar este archivo.
+    pause
+    exit /b 1
+)
+
 REM --- 2. Entorno virtual -----------------------------------------------------
 echo.
 echo [2/5] Creando entorno virtual (.venv)...

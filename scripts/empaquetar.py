@@ -9,7 +9,10 @@ Produce un ZIP con:
 NO incluye el dataset de 204 MB: el sistema funciona con las huellas ya
 calculadas. Para re-enrolar en la PC destino habría que llevar el audio.
 
-Uso:  .venv/bin/python scripts/empaquetar.py
+Se ejecuta con CUALQUIER Python 3.10+ (no importa voiceid ni torch), así que
+sirve tanto desde la VM como desde tu PC con el Python del sistema:
+
+    python scripts/empaquetar.py
 """
 import argparse
 import shutil
@@ -92,6 +95,7 @@ def main() -> int:
         "src/voiceid/api.py", "web/index.html", "web/app.js", "web/wav16.js",
         "instalar.bat", "requirements-cpu.txt",
         "scripts/descargar_modelos.py", "scripts/serve.py",
+        "scripts/verificar_requisitos.py",
         "artifacts/voices/xvector/threshold.json",
     ]
     rutas = {str(r).replace("\\", "/") for _, r in entradas}
