@@ -38,3 +38,14 @@ def test_verify_result_tiene_campos_esperados():
               "transcript", "best_match", "similarity", "threshold", "model",
               "timings_ms"):
         assert c in campos
+
+
+def test_verify_result_exponera_la_escala():
+    campos = VerifyResult.__dataclass_fields__.keys()
+    for c in ("escala", "z", "score_raw"):
+        assert c in campos
+
+
+def test_escalas_disponibles_son_dos():
+    from voiceid.scoring import escalas_disponibles
+    assert sorted(escalas_disponibles()) == ["coseno", "sigmoide"]

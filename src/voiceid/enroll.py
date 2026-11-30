@@ -134,10 +134,16 @@ def _leer_threshold_json(model, out_dir=ARTIFACTS_ROOT) -> dict:
     return json.loads(ruta.read_text(encoding="utf-8"))
 
 
-def threshold_for_duration(model, duracion_s: float, out_dir=ARTIFACTS_ROOT) -> float:
-    """Umbral según la duración del audio: corto si es breve, largo si no.
+def threshold_for_duration(model, duracion_s: float, out_dir=ARTIFACTS_ROOT,
+                           escala: str = None) -> float:
+    """Umbral según la escala pedida y la duración del audio.
 
-    Si el régimen corto no fue calibrado, devuelve el umbral largo: es más
+    Prioridad:
+      1. `escalas[escala]` si existe (formato nuevo, por escala y duración).
+      2. `threshold_corto` / `threshold` planos (formato antiguo).
+      3. `threshold` general.
+
+    Si la escala pedida no está calibrada, se devuelve el umbral plano: es más
     estricto, y equivocarse hacia el rechazo es preferible a inventar un valor
     más permisivo sin datos que lo respalden.
     """
@@ -145,7 +151,17 @@ def threshold_for_duration(model, duracion_s: float, out_dir=ARTIFACTS_ROOT) -> 
     if not datos:
         return 0.0
     limite = float(datos.get("limite_corto_s", LIMITE_CORTO_S))
-    if duracion_s <= limite and "threshold_corto" in datos:
+    es_corto = duracion_s <= limite
+
+    escalas = datos.get("escalas")
+    if escala and isinstance(escalas, dict) and escala in escalas:
+        bloque = escalas[escala]
+        if es_corto and "threshold_corto" in bloque:
+            return float(bloque["threshold_corto"])
+        if "threshold" in bloque:
+            return float(bloque["threshold"])
+
+    if es_corto and "threshold_corto" in datos:
         return float(datos["threshold_corto"])
     return float(datos.get("threshold", 0.0))
 

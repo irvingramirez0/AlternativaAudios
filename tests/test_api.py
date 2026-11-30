@@ -139,3 +139,26 @@ def test_verify_acepta_phrase_id_numerico():
     )
     assert r.status_code == 400
     assert r.json()["error"]["code"] == "AUDIO_INVALID"
+
+
+def test_verify_escala_invalida_da_400():
+    r = client.post(
+        "/api/verify",
+        files={"audio": ("a.wav", b"no soy audio", "audio/wav")},
+        data={"declared_name": "Ana Paulina", "model": "xvector",
+              "escala": "inventada"},
+    )
+    assert r.status_code == 400
+    assert r.json()["error"]["code"] == "INVALID_SCALE"
+
+
+def test_verify_acepta_escala_sigmoide():
+    r = client.post(
+        "/api/verify",
+        files={"audio": ("a.wav", b"no soy audio", "audio/wav")},
+        data={"declared_name": "Ana Paulina", "model": "xvector",
+              "escala": "sigmoide"},
+    )
+    # Pasa la validación de escala y falla por el audio.
+    assert r.status_code == 400
+    assert r.json()["error"]["code"] == "AUDIO_INVALID"

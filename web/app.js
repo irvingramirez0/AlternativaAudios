@@ -253,6 +253,7 @@ document.getElementById('btn-verificar').addEventListener('click', async () => {
   // cualquiera de las 15 más la mínima.
   const pid = document.getElementById('selector-dataset').value;
   if (pid) fd.append('phrase_id', pid);
+  fd.append('escala', document.getElementById('selector-escala').value);
 
   const btn = document.getElementById('btn-verificar');
   btn.disabled = true;
@@ -284,9 +285,11 @@ function pintarResultado(d) {
   const v = document.getElementById('v-voz');
   v.className = 'verdict ' + (d.speaker_ok ? 'ok' : 'bad');
   v.textContent = d.speaker_ok ? '✔ Voz coincide' : '✘ Voz no coincide';
+  const etiquetaEscala = d.escala === 'sigmoide' ? 'sigmoide' : 'coseno';
   document.getElementById('t-voz').textContent =
-    `Mejor candidato: ${d.scores.best_match} · ${d.scores.similarity.toFixed(3)} ` +
-    `(umbral ${d.scores.threshold.toFixed(3)}) · modelo ${d.model}`;
+    `Mejor candidato: ${d.scores.best_match} · ${d.scores.similarity.toFixed(3)} `
+    + `(${etiquetaEscala}, umbral ${d.scores.threshold.toFixed(3)})`
+    + (d.escala === 'sigmoide' ? ` · z=${d.z.toFixed(2)} · coseno ${d.score_raw.toFixed(3)}` : '');
 
   const dec = document.getElementById('decision');
   dec.className = 'final ' + d.decision;

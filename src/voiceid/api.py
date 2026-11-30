@@ -85,11 +85,16 @@ async def verify_endpoint(
     declared_name: str = Form(...),
     model: str = Form("xvector"),
     phrase_id: str = Form(""),
+    escala: str = Form("coseno"),
     device: str = Form("cpu"),
 ):
     if model not in available_models():
         return _error("MODEL_NOT_AVAILABLE",
                       f"Modelo '{model}'. Disponibles: {', '.join(available_models())}")
+    from voiceid.scoring import escalas_disponibles
+    if escala not in escalas_disponibles():
+        return _error("INVALID_SCALE",
+                      f"Escala '{escala}'. Disponibles: {', '.join(escalas_disponibles())}")
     from voiceid.verify import verify as _verify
 
     # Vacío o "auto" significa: acepta cualquiera de las 15 frases + la mínima.
@@ -99,8 +104,8 @@ async def verify_endpoint(
 
     ruta = await _guardar_temporal(audio)
     try:
-        res = _verify(ruta, declared_name, model=model,
-                      phrase_id=pid, device=device)
+        res = _verify(ruta, declared_name, model=model, phrase_id=pid,
+                      device=device, escala=escala)
         return _serializar(res)
     except UnknownSpeakerError as exc:
         return _error("UNKNOWN_SPEAKER", str(exc))
@@ -193,6 +198,9 @@ def _serializar(res) -> dict:
         },
         "phrase_similarity": res.phrase_similarity,
         "phrase_id": res.phrase_id,
+        "escala": res.escala,
+        "z": res.z,
+        "score_raw": res.score_raw,
         "model": res.model,
         "timings_ms": res.timings_ms,
     }

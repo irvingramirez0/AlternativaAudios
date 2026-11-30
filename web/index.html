@@ -41,6 +41,13 @@
               <option value="minima">Corta — "Yo soy &lt;nombre&gt;"</option>
             </select>
           </div>
+          <div>
+            <label for="selector-escala">Escala de puntuación</label>
+            <select id="selector-escala">
+              <option value="sigmoide">Sigmoide — legible (0-1)</option>
+              <option value="coseno">Coseno — crudo</option>
+            </select>
+          </div>
           <button id="btn-escuchar" class="ghost">▶ Escuchar a esta persona</button>
         </div>
         <audio id="referencia" class="hidden" controls></audio>

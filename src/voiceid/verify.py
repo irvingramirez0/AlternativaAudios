@@ -9,7 +9,7 @@ from voiceid.catalog import UnknownSpeakerError, resolve_participant
 from voiceid.embedders.registry import get_embedder
 from voiceid.enroll import LIMITE_CORTO_S, load_enrollment, threshold_for_duration
 from voiceid.phrase import match_any_phrase, match_phrase
-from voiceid.scoring import rank
+from voiceid.scoring import ESCALA_COSENO, escalas_disponibles, puntuar
 
 
 @dataclass
@@ -25,8 +25,11 @@ class VerifyResult:
     similarity: float
     threshold: float
     model: str
+    escala: str = ESCALA_COSENO
     phrase_similarity: float = 0.0
     phrase_id: object = None          # id de la frase reconocida (1..15 o "minima")
+    z: float = 0.0                    # desviaciones sobre el cohorte
+    score_raw: float = 0.0            # coseno crudo, siempre disponible
     ranking: list[tuple[str, float]] = field(default_factory=list)
     timings_ms: dict = field(default_factory=dict)
 
@@ -55,11 +58,16 @@ def verify(
     model: str = "xvector",
     phrase_id: object = None,
     device: str = "cpu",
+    escala: str = ESCALA_COSENO,
     transcriber=None,
     embedder=None,
 ) -> VerifyResult:
     """`phrase_id=None` acepta cualquiera de las 15 frases del dataset más la
-    versión mínima 'Yo soy <nombre>'. Un id concreto exige esa frase."""
+    versión mínima 'Yo soy <nombre>'. Un id concreto exige esa frase.
+
+    `escala` elige cómo se reporta la puntuación ('coseno' o 'sigmoide'). No
+    cambia quién gana, solo el número y su umbral.
+    """
     t0 = time.perf_counter()
 
     participante = resolve_participant(declared_name)
@@ -81,7 +89,7 @@ def verify(
 
     enrollments, names = load_enrollment(model)
     duracion = len(wav) / 16000
-    umbral = threshold_for_duration(model, duracion)
+    umbral = threshold_for_duration(model, duracion, escala=escala)
 
     if transcriber is None:
         from voiceid.asr import get_transcriber
@@ -99,11 +107,11 @@ def verify(
     vector = embedder.embed(wav, 16000)
     t_emb = time.perf_counter()
 
-    match = rank(vector, enrollments, names)
+    punt = puntuar(vector, enrollments, names, escala=escala)
 
-    speaker_ok = (match.best_folder == participante.folder
-                  and match.similarity >= umbral)
-    decision, reason = decide(frase.ok, speaker_ok, participante.name, match.best_name)
+    speaker_ok = (punt.best_folder == participante.folder
+                  and punt.score >= umbral)
+    decision, reason = decide(frase.ok, speaker_ok, participante.name, punt.best_name)
     t_fin = time.perf_counter()
 
     return VerifyResult(
@@ -114,13 +122,16 @@ def verify(
         declared=participante.name,
         declared_folder=participante.folder,
         transcript=transcript,
-        best_match=match.best_name,
-        similarity=match.similarity,
+        best_match=punt.best_name,
+        similarity=punt.score,
         threshold=umbral,
         model=model,
+        escala=escala,
         phrase_similarity=frase.similarity,
         phrase_id=frase.phrase_id,
-        ranking=match.ranking,
+        z=punt.z,
+        score_raw=punt.score_raw,
+        ranking=punt.ranking,
         timings_ms={
             "preprocess": round((t_pre - t0) * 1000, 1),
             "asr": round((t_asr - t_pre) * 1000, 1),
