@@ -85,16 +85,24 @@ async def verify_endpoint(
     declared_name: str = Form(...),
     model: str = Form("xvector"),
     phrase_id: str = Form(""),
-    escala: str = Form("coseno"),
+    escala: str = Form("ambas"),
     device: str = Form("cpu"),
 ):
     if model not in available_models():
         return _error("MODEL_NOT_AVAILABLE",
                       f"Modelo '{model}'. Disponibles: {', '.join(available_models())}")
-    from voiceid.scoring import escalas_disponibles
-    if escala not in escalas_disponibles():
+    from voiceid.scoring import ESCALA_COSENO, ESCALA_SIGMOIDE, escalas_disponibles
+
+    # "ambas" (o vacío) procesa el audio una vez y devuelve las dos escalas.
+    if escala in ("ambas", "both", ""):
+        pedidas = [ESCALA_SIGMOIDE, ESCALA_COSENO]
+    elif escala in escalas_disponibles():
+        pedidas = [escala]
+    else:
         return _error("INVALID_SCALE",
-                      f"Escala '{escala}'. Disponibles: {', '.join(escalas_disponibles())}")
+                      f"Escala '{escala}'. Use 'ambas', "
+                      + " o ".join(escalas_disponibles()))
+
     from voiceid.verify import verify as _verify
 
     # Vacío o "auto" significa: acepta cualquiera de las 15 frases + la mínima.
@@ -105,7 +113,25 @@ async def verify_endpoint(
     ruta = await _guardar_temporal(audio)
     try:
         res = _verify(ruta, declared_name, model=model, phrase_id=pid,
-                      device=device, escala=escala)
+                      device=device, escalas=pedidas)
+        if isinstance(res, list):
+            items = [_serializar(r) for r in res]
+            # La decisión no cambia entre escalas; se expone una vez arriba.
+            principal = items[0]
+            return {
+                "decision": principal["decision"],
+                "phrase_ok": principal["phrase_ok"],
+                "speaker_ok": principal["speaker_ok"],
+                "reason": principal["reason"],
+                "declared": principal["declared"],
+                "declared_folder": principal["declared_folder"],
+                "transcript": principal["transcript"],
+                "phrase_id": principal["phrase_id"],
+                "phrase_similarity": principal["phrase_similarity"],
+                "model": principal["model"],
+                "timings_ms": principal["timings_ms"],
+                "escalas": items,
+            }
         return _serializar(res)
     except UnknownSpeakerError as exc:
         return _error("UNKNOWN_SPEAKER", str(exc))
@@ -195,6 +221,7 @@ def _serializar(res) -> dict:
             "similarity": res.similarity,
             "threshold": res.threshold,
             "ranking": res.ranking,
+            "ranking_escala": res.ranking_escala,
         },
         "phrase_similarity": res.phrase_similarity,
         "phrase_id": res.phrase_id,

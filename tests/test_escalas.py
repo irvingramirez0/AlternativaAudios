@@ -88,3 +88,29 @@ def test_cohorte_de_un_solo_candidato_no_divide_entre_cero():
     r = puntuar(v(1, 0), enroll, {"a": "Ana"}, escala=ESCALA_SIGMOIDE)
     assert r.z == 0.0
     assert r.score == pytest.approx(puntaje_sigmoide(0.0), abs=1e-6)
+
+
+def test_ranking_escala_da_un_valor_por_candidato():
+    """Cada fila de la tabla necesita su número en la escala, no un hueco."""
+    enroll = {"a": v(1, 0), "b": v(0, 1), "c": v(0.5, 0.5)}
+    nombres = {"a": "Ana", "b": "Bruno", "c": "Carlos"}
+    r = puntuar(v(1, 0), enroll, nombres, escala=ESCALA_SIGMOIDE)
+    assert len(r.ranking_escala) == 3
+    assert all(0.0 <= s <= 1.0 for _, s in r.ranking_escala)
+    # El ganador debe coincidir con la puntuación reportada.
+    assert r.ranking_escala[0][0] == r.best_folder
+
+
+def test_ranking_escala_en_coseno_es_el_crudo():
+    enroll = {"a": v(1, 0), "b": v(0, 1)}
+    nombres = {"a": "Ana", "b": "Bruno"}
+    r = puntuar(v(1, 0), enroll, nombres, escala=ESCALA_COSENO)
+    assert r.ranking_escala == r.ranking
+
+
+def test_ranking_escala_es_monotono_decreciente():
+    enroll = {"a": v(1, 0), "b": v(0, 1), "c": v(0.5, 0.5), "d": v(0.9, 0.1)}
+    nombres = {k: k for k in enroll}
+    r = puntuar(v(1, 0), enroll, nombres, escala=ESCALA_SIGMOIDE)
+    valores = [s for _, s in r.ranking_escala]
+    assert valores == sorted(valores, reverse=True)

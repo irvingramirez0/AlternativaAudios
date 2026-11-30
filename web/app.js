@@ -253,7 +253,7 @@ document.getElementById('btn-verificar').addEventListener('click', async () => {
   // cualquiera de las 15 más la mínima.
   const pid = document.getElementById('selector-dataset').value;
   if (pid) fd.append('phrase_id', pid);
-  fd.append('escala', document.getElementById('selector-escala').value);
+  // Sin 'escala': el servidor procesa el audio una vez y devuelve las dos.
 
   const btn = document.getElementById('btn-verificar');
   btn.disabled = true;
@@ -285,11 +285,13 @@ function pintarResultado(d) {
   const v = document.getElementById('v-voz');
   v.className = 'verdict ' + (d.speaker_ok ? 'ok' : 'bad');
   v.textContent = d.speaker_ok ? '✔ Voz coincide' : '✘ Voz no coincide';
-  const etiquetaEscala = d.escala === 'sigmoide' ? 'sigmoide' : 'coseno';
+
+  // Con 'ambas', el servidor manda una lista; se toma la sigmoide para el titular.
+  const escalas = d.escalas || [d];
+  const principal = escalas.find(e => e.escala === 'sigmoide') || escalas[0];
   document.getElementById('t-voz').textContent =
-    `Mejor candidato: ${d.scores.best_match} · ${d.scores.similarity.toFixed(3)} `
-    + `(${etiquetaEscala}, umbral ${d.scores.threshold.toFixed(3)})`
-    + (d.escala === 'sigmoide' ? ` · z=${d.z.toFixed(2)} · coseno ${d.score_raw.toFixed(3)}` : '');
+    `Mejor candidato: ${principal.scores.best_match} · `
+    + `z=${principal.z.toFixed(2)} frente al resto de candidatos`;
 
   const dec = document.getElementById('decision');
   dec.className = 'final ' + d.decision;
@@ -300,17 +302,49 @@ function pintarResultado(d) {
       ${Object.entries(d.timings_ms).map(([k, v]) => `${k} ${v} ms`).join(' · ')}
     </p>`;
 
-  const tb = document.querySelector('#tabla-ranking tbody');
-  tb.innerHTML = '';
-  const maxS = Math.max(...d.scores.ranking.map(r => r[1]), 0.0001);
-  d.scores.ranking.forEach(([folder, s]) => {
-    const tr = document.createElement('tr');
-    const cls = s >= d.scores.threshold ? 'ok' : '';
-    tr.innerHTML = `<td>${folder}</td>
-      <td class="mono">${s.toFixed(3)}</td>
-      <td><div class="bar"><i style="width:${(s / maxS) * 100}%;${cls ? 'background:var(--ok)' : ''}"></i></div></td>`;
-    tb.appendChild(tr);
+  pintarEscalas(escalas);
+}
+
+/**
+ * Pinta una tabla por escala. El ranking es el mismo en las dos: lo que cambia
+ * es el número y dónde cae el umbral.
+ */
+function pintarEscalas(escalas) {
+  escalas.forEach(e => {
+    const tabla = document.getElementById('tabla-' + e.escala);
+    const umbralEl = document.getElementById('u-' + e.escala);
+    if (!tabla) return;
+    if (umbralEl) umbralEl.textContent = e.scores.threshold.toFixed(3);
+
+    const tb = tabla.querySelector('tbody');
+    tb.innerHTML = '';
+    const filas = e.scores.ranking_escala || e.scores.ranking;
+    const maxS = Math.max(...filas.map(r => r[1]), 0.0001);
+
+    filas.forEach(([folder, valor]) => {
+      const pasa = valor >= e.scores.threshold;
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td>${folder}</td>
+        <td class="mono"${pasa ? ' style="color:var(--ok)"' : ''}>${valor.toFixed(3)}</td>
+        <td><div class="bar"><i style="width:${(valor / maxS) * 100}%${
+          pasa ? ';background:var(--ok)' : ''}"></i></div></td>`;
+      tb.appendChild(tr);
+    });
   });
+
+  const aviso = document.getElementById('aviso-escalas');
+  if (escalas.length > 1) {
+    const sig = escalas.find(e => e.escala === 'sigmoide');
+    const cos = escalas.find(e => e.escala === 'coseno');
+    if (sig && cos) {
+      aviso.textContent = `Misma decisión, dos lecturas. La sigmoide mide cuánto destaca `
+        + `el ganador sobre el resto (umbral ${sig.scores.threshold.toFixed(2)}); `
+        + `el coseno es el valor crudo (umbral ${cos.scores.threshold.toFixed(2)}). `
+        + `Dos personas distintas ya se parecen ~0.92 en coseno, por eso su umbral parece alto.`;
+    }
+  } else {
+    aviso.textContent = '';
+  }
 }
 
 document.getElementById('btn-eval').addEventListener('click', async () => {

@@ -162,3 +162,26 @@ def test_verify_acepta_escala_sigmoide():
     # Pasa la validación de escala y falla por el audio.
     assert r.status_code == 400
     assert r.json()["error"]["code"] == "AUDIO_INVALID"
+
+
+def test_verify_por_defecto_devuelve_ambas_escalas():
+    """El parámetro por defecto es 'ambas': la UI no debe pedir una escala."""
+    r = client.post(
+        "/api/verify",
+        files={"audio": ("a.wav", b"no soy audio", "audio/wav")},
+        data={"declared_name": "Ana Paulina", "model": "xvector"},
+    )
+    # Falla por el audio, no por falta de escala: el valor por defecto es válido.
+    assert r.status_code == 400
+    assert r.json()["error"]["code"] == "AUDIO_INVALID"
+
+
+def test_verify_acepta_escala_ambas_explicita():
+    r = client.post(
+        "/api/verify",
+        files={"audio": ("a.wav", b"no soy audio", "audio/wav")},
+        data={"declared_name": "Ana Paulina", "model": "xvector",
+              "escala": "ambas"},
+    )
+    assert r.status_code == 400
+    assert r.json()["error"]["code"] == "AUDIO_INVALID"

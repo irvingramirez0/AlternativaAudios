@@ -66,7 +66,35 @@ th { color: var(--muted); font-weight: 500; font-size: var(--fs-small); text-tra
 .tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
 .hidden { display: none !important; }
 .err { color: var(--bad); font-size: var(--fs-small); margin-top: 10px; }
-.aviso { color: var(--muted); font-size: var(--fs-small); margin: 10px 0 0; }
+/* Dos tablas lado a lado: la misma decisión en dos escalas. */
+.escalas-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-top: 18px;
+}
+@media (max-width: 820px) {
+  .escalas-grid { grid-template-columns: 1fr; }
+}
+.escala-bloque h2 {
+  font-size: var(--fs-heading);
+  font-weight: 600;
+  margin: 0 0 8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.escala-nota {
+  font-size: var(--fs-small);
+  font-weight: 400;
+  color: var(--muted);
+  text-transform: none;
+  letter-spacing: 0;
+}
+.escala-nota b { color: var(--text); font-variant-numeric: tabular-nums; }
+.escala-bloque table { font-variant-numeric: tabular-nums; }
 
 /* La frase a decir: el elemento más importante de la pantalla al grabar. */
 .guion-frase {

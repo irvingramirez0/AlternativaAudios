@@ -37,11 +37,12 @@ class MatchResult:
 class Puntuacion:
     best_folder: str
     best_name: str
-    score_raw: float       # coseno crudo
-    score: float           # puntuación en la escala pedida
+    score_raw: float       # coseno crudo del ganador
+    score: float           # puntuación del ganador en la escala pedida
     escala: str
-    z: float               # desviaciones sobre el cohorte
-    ranking: list[tuple[str, float]]
+    z: float               # desviaciones del ganador sobre el cohorte
+    ranking: list[tuple[str, float]]            # siempre en coseno crudo
+    ranking_escala: list[tuple[str, float]]     # en la escala pedida
 
 
 def escalas_disponibles() -> list[str]:
@@ -116,9 +117,22 @@ def puntuar(
         z = (crudo - mu) / sd if sd > 1e-9 else 0.0
     else:
         # Con un solo candidato no hay cohorte contra el que comparar.
-        z = 0.0
+        mu, sd, z = 0.0, 0.0, 0.0
 
     score = crudo if escala == ESCALA_COSENO else puntaje_sigmoide(z)
+
+    # Cada candidato llevado a la escala pedida con la misma media y desviación
+    # del cohorte. El ranking en coseno se conserva para trazabilidad.
+    if escala == ESCALA_COSENO:
+        ranking_escala = list(resultado.ranking)
+    else:
+        if sd > 1e-9:
+            ranking_escala = [
+                (f, round(puntaje_sigmoide((s - mu) / sd), 6))
+                for f, s in resultado.ranking
+            ]
+        else:
+            ranking_escala = [(f, 0.5) for f, _ in resultado.ranking]
 
     return Puntuacion(
         best_folder=mejor,
@@ -128,4 +142,5 @@ def puntuar(
         escala=escala,
         z=round(float(z), 4),
         ranking=resultado.ranking,
+        ranking_escala=ranking_escala,
     )

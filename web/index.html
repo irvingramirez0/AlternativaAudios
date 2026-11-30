@@ -41,13 +41,6 @@
               <option value="minima">Corta — "Yo soy &lt;nombre&gt;"</option>
             </select>
           </div>
-          <div>
-            <label for="selector-escala">Escala de puntuación</label>
-            <select id="selector-escala">
-              <option value="sigmoide">Sigmoide — legible (0-1)</option>
-              <option value="coseno">Coseno — crudo</option>
-            </select>
-          </div>
           <button id="btn-escuchar" class="ghost">▶ Escuchar a esta persona</button>
         </div>
         <audio id="referencia" class="hidden" controls></audio>
@@ -91,10 +84,24 @@
         </div>
       </div>
       <div id="decision" class="final" style="margin-top:12px"></div>
-      <table style="margin-top:16px" id="tabla-ranking">
-        <thead><tr><th>Candidato</th><th>Similitud</th><th></th></tr></thead>
-        <tbody></tbody>
-      </table>
+
+      <div class="escalas-grid" id="escalas-grid">
+        <div class="escala-bloque">
+          <h2>Escala sigmoide <span class="escala-nota">legible · umbral <b id="u-sigmoide"></b></span></h2>
+          <table id="tabla-sigmoide">
+            <thead><tr><th>Candidato</th><th>Puntaje</th><th></th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="escala-bloque">
+          <h2>Escala coseno <span class="escala-nota">cruda · umbral <b id="u-coseno"></b></span></h2>
+          <table id="tabla-coseno">
+            <thead><tr><th>Candidato</th><th>Puntaje</th><th></th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+      <p id="aviso-escalas" class="aviso"></p>
     </div>
   </section>
 
