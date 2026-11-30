@@ -104,11 +104,34 @@ parámetros, y los fonemas quedan conectados con el ritmo de la frase.
 Particiones sin fuga: enrolar (Día 1, frases 6–15, MicA), calibrar (Día 1, frases 6–10,
 MicB), probar (Día 2, frases 1–5, MicB).
 
+### Dos escalas para reportar la misma decisión
+
+La similitud coseno es precisa pero ilegible: dos personas distintas ya se parecen
+**0.92** solo por ser voz humana, así que un umbral de 0.96 no dice nada a quien lo ve.
+La escala **sigmoide** mide en cambio *cuánto destaca el ganador sobre los otros 16
+candidatos* (su z contra el cohorte) y lo lleva a [0, 1]. Ambas eligen siempre al mismo
+ganador; solo cambia cómo se reporta.
+
+| Escala | Régimen | Umbral | EER | Deja pasar impostores | Rechaza genuinos |
+|---|---|---|---|---|---|
+| Coseno crudo | larga (4 s) | 0.96 | 3.85 % | 1.8 % | 5.9 % |
+| Coseno crudo | corta (1.1 s) | 0.90 | 16.7 % | 33.5 % | 0.0 % |
+| **Sigmoide** | larga (4 s) | **0.35** | **2.23 %** | 4.5 % | **0.0 %** |
+| **Sigmoide** | corta (1.1 s) | **0.31** | **8.11 %** | 10.3 % | 5.9 % |
+
+La sigmoide baja el EER a la mitad y acepta al 100 % de los genuinos en el régimen largo,
+a cambio de dejar pasar más impostores (4.5 % frente a 1.8 %). Es la escala recomendada
+para presentar; el coseno queda disponible para comparar.
+
+En ambos casos, la frase corta sigue siendo peor: el EER de la sigmoide pasa de 2.23 %
+a 8.11 % solo por reducir el audio a *"Yo soy \<nombre\>"*.
+
+### Desempeño del modelo (escala coseno, régimen largo)
+
 | Métrica | x-vector |
 |---|---|
-| Umbral calibrado (EER) | 0.96 |
-| EER | 0.96 % |
-| AUC | 0.9998 |
+| EER | 3.85 % |
+| AUC | 0.9957 |
 | **Identificación top-1 (1:N)** | **100 %** |
 | Exactitud 1:N con umbral | 87.06 % |
 | Rechazo de externos | 74.4 % |
